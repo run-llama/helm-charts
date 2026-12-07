@@ -153,7 +153,7 @@ Parameters:
 - name: FFDETR_SIGNATURE_MIN_SCORE
   value: "0.35"
 - name: FFDETR_CHOICE_MIN_SCORE
-  value: "0.45"
+  value: "0.30"
 - name: FFDETR_RESOLUTION
   value: "1024"
 {{- if (.component).extraEnvVariables }}

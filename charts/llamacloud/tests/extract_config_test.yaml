@@ -56,7 +56,6 @@ tests:
   set:
     config:
       extraction:
-        multimodalModel: openai-gpt-4o
         schemaGenerationModel: openai-gpt-4-1
         maxPages: 1000
         maxFileSizeMb: 250

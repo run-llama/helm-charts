@@ -87,7 +87,7 @@ tests:
     config.storageBuckets.s3proxy.nativeSidecar: true
   documentSelector:
     path: metadata.name
-    value: llamacloud-telemetry
+    value: llamacloud-web
   template: ../templates/llamacloud/deployment.yaml
   asserts:
     - notExists:

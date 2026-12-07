@@ -21,7 +21,7 @@ tests:
     template: ../templates/llamacloud/deployment.yaml
     asserts:
       - hasDocuments:
-          count: 4
+          count: 3
 
   - it: should create services with external temporal
     set:
@@ -34,7 +34,7 @@ tests:
     template: ../templates/llamacloud/service.yaml
     asserts:
       - hasDocuments:
-          count: 4
+          count: 3
 
   - it: keeps the jobs worker startup probe's 480s window when the delay and period shrink
     set:

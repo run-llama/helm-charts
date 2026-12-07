@@ -26,8 +26,6 @@ tests:
         enabled: false
       parseLayoutDetection:
         enabled: false
-      parseLayoutDetectionV3:
-        enabled: false
   template: ../templates/llamacloud/configmaps/urls.yaml
   asserts:
     - isKind:
@@ -38,6 +36,8 @@ tests:
     - equal:
         path: .data.BACKEND_URL
         value: "http://llamacloud:80"
+    - isNull:
+        path: .data.TRACKING_SERVICE_URL
     - equal:
         path: .data.LLAMACLOUD_INGRESS_URL
         value: "http://app.example.com"
@@ -122,25 +122,9 @@ tests:
         path: .data.LAYOUT_IMAGE_SIZE
         value: "736"
 
-- it: should include layout v3 endpoint when parseLayoutDetectionV3 is enabled
-  set:
-    ingress:
-      host: app.example.com
-    config:
-      parseLayoutDetectionV3:
-        enabled: true
-  template: ../templates/llamacloud/configmaps/urls.yaml
-  asserts:
-    - equal:
-        path: .data.LAYOUT_EXTRACTION_V3_ENDPOINT
-        value: "http://llamacloud-layout-v3:80"
-    - equal:
-        path: .data.LAYOUT_IMAGE_SIZE
-        value: "736"
-
 - it: should retain layout default 736 when workers explicitly override to 640
   set:
-    config.parseLayoutDetectionV3.enabled: true
+    config.parseLayoutDetection.enabled: true
     temporalWorkloads.llamaParse.extraEnvVariables:
       - name: LAYOUT_IMAGE_SIZE
         value: "640"
@@ -178,3 +162,136 @@ tests:
     - equal:
         path: .data.AGENT_DEPLOYMENT_USE_PUBLIC_BACKEND_URL
         value: "false"
+
+- it: should point both OCR and Layout endpoints at llamacloud-parse-models when config.parseModels.allInOne is true
+  set:
+    config:
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+        gpu: true
+      parseLayoutDetection:
+        enabled: true
+  template: ../templates/llamacloud/configmaps/urls.yaml
+  asserts:
+    - equal:
+        path: .data.OCR_SERVER_URL
+        value: "http://llamacloud-parse-models:80/ocr"
+    - equal:
+        path: .data.LAYOUT_EXTRACTION_V3_ENDPOINT
+        value: "http://llamacloud-parse-models:80"
+    - equal:
+        path: .data.LAYOUT_IMAGE_SIZE
+        value: "736"
+
+- it: should point only OCR endpoint at llamacloud-parse-models when parseModels runs OCR-only
+  set:
+    config:
+      parseModels:
+        allInOne: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: false
+  template: ../templates/llamacloud/configmaps/urls.yaml
+  asserts:
+    - equal:
+        path: .data.OCR_SERVER_URL
+        value: "http://llamacloud-parse-models:80/ocr"
+    - isNull:
+        path: .data.LAYOUT_EXTRACTION_V3_ENDPOINT
+    - isNull:
+        path: .data.LAYOUT_IMAGE_SIZE
+
+- it: should point only Layout endpoint at llamacloud-parse-models when parseModels runs Layout-only
+  set:
+    config:
+      parseModels:
+        allInOne: true
+      parseOcr:
+        enabled: false
+      parseLayoutDetection:
+        enabled: true
+  template: ../templates/llamacloud/configmaps/urls.yaml
+  asserts:
+    - isNull:
+        path: .data.OCR_SERVER_URL
+    - equal:
+        path: .data.LAYOUT_EXTRACTION_V3_ENDPOINT
+        value: "http://llamacloud-parse-models:80"
+    - equal:
+        path: .data.LAYOUT_IMAGE_SIZE
+        value: "736"
+
+- it: should fail when config.parseModels.allInOne is true while both OCR and Layout are disabled
+  set:
+    config:
+      parseModels:
+        allInOne: true
+      parseOcr:
+        enabled: false
+      parseLayoutDetection:
+        enabled: false
+  template: ../templates/llamacloud/configmaps/urls.yaml
+  asserts:
+    - failedTemplate:
+        errorMessage: config.parseModels.allInOne requires config.parseOcr.enabled or config.parseLayoutDetection.enabled
+
+- it: should fail when config.parseModels.gpu is false while an absorbed model has gpu true
+  set:
+    config:
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: true
+        gpu: true
+      parseLayoutDetection:
+        enabled: true
+  template: ../templates/llamacloud/configmaps/urls.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "config\\.parseModels\\.gpu is false"
+
+- it: should fail when config.parseModels.allInOne would drop Layout VLLM_API_KEY auth
+  set:
+    config:
+      parseModels:
+        allInOne: true
+      parseOcr:
+        enabled: false
+      parseLayoutDetection:
+        enabled: true
+    llamaParseLayoutDetectionApi:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: layout-secret
+  template: ../templates/llamacloud/configmaps/urls.yaml
+  asserts:
+    - failedTemplate:
+        errorMessage: config.parseModels.allInOne suppresses the standalone Layout deployment; move or match VLLM_API_KEY on llamaParseModels.extraEnvVariables so Layout requests stay authenticated
+
+- it: should allow config.parseModels.allInOne when llamaParseModels matches Layout VLLM_API_KEY auth
+  set:
+    config:
+      parseModels:
+        allInOne: true
+      parseOcr:
+        enabled: false
+      parseLayoutDetection:
+        enabled: true
+    llamaParseLayoutDetectionApi:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: shared-secret
+    llamaParseModels:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: shared-secret
+  template: ../templates/llamacloud/configmaps/urls.yaml
+  asserts:
+    - equal:
+        path: .data.LAYOUT_EXTRACTION_V3_ENDPOINT
+        value: "http://llamacloud-parse-models:80"

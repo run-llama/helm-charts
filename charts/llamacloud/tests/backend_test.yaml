@@ -29,6 +29,41 @@ chart:
   appVersion: 0.0.0
 
 tests:
+- it: leaves Agents off by default for an organization
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  template: ../templates/llamacloud/deployment.yaml
+  asserts:
+    - equal:
+        path: .spec.template.spec.containers[0].env[?(@.name == "AGENT_DEPLOYMENTS_ENABLED_BY_DEFAULT")].value
+        value: "false"
+
+- it: defaults Agents on for an install that deploys the control plane
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  set:
+    llamaAgents.deploy: true
+  template: ../templates/llamacloud/deployment.yaml
+  asserts:
+    - equal:
+        path: .spec.template.spec.containers[0].env[?(@.name == "AGENT_DEPLOYMENTS_ENABLED_BY_DEFAULT")].value
+        value: "true"
+
+- it: defaults Agents off when the install explicitly disables Agents
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  set:
+    llamaAgents.controlPlaneUrl: https://agents.example.com
+    llamaAgents.enabled: false
+  template: ../templates/llamacloud/deployment.yaml
+  asserts:
+    - equal:
+        path: .spec.template.spec.containers[0].env[?(@.name == "AGENT_DEPLOYMENTS_ENABLED_BY_DEFAULT")].value
+        value: "false"
+
 - it: should be a Deployment
   documentIndex: 0
   set:

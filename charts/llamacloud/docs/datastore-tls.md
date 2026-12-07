@@ -48,8 +48,8 @@ by `verify-ca` and `verify-full`, and by `require`, which then verifies the CA
 
 ### Where it takes effect
 
-The setting goes to the three Deployments that connect to PostgreSQL: the API
-(`llamacloud`), usage (`llamacloud-telemetry`) and the Python Temporal workers
+The setting goes to the Deployments that connect to PostgreSQL: the API
+(`llamacloud`) and the Python Temporal workers
 (`temporalWorkloads.workers`). They receive `DATABASE_SSL_MODE` and
 `DATABASE_SSL_ROOT_CERT`, which apply to every connection they open to the
 platform database:
@@ -144,7 +144,7 @@ redis:
     key: ca.crt
 ```
 
-| Value | API, usage, Python workers (redis-py) | Parse worker and MCP (Node) |
+| Value | API, Python workers (redis-py) | Parse worker and MCP (Node) |
 |---|---|---|
 | `scheme: rediss` | TLS, CA verified against the system store, hostname **not** checked | TLS, CA and hostname verified |
 | `sslCheckHostname: true` | Hostname checked (`REDIS_SSL_CHECK_HOSTNAME`) | No change; Node always checks the hostname |
@@ -185,7 +185,7 @@ temporal:
 
 This applies to every client of the Temporal frontend:
 
-- The API, usage and Python workers (`TEMPORAL_TLS*`, read by the Python SDK).
+- The API and Python workers (`TEMPORAL_TLS*`, read by the Python SDK).
 - The parse worker (the same names, read by the TypeScript SDK).
 - The search-attributes job, through the `temporal` CLI's own variables
   (`TEMPORAL_TLS_CA_PATH`, `TEMPORAL_TLS_CERT_PATH` and the others).

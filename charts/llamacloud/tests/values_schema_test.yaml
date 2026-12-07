@@ -144,17 +144,49 @@ tests:
     - failedTemplate:
         errorPattern: "at '/config/parse/concurrency': additional properties 'geminy25Flash' not allowed"
 
-- it: accepts all six per-model Bedrock override keys and ignores the retired ones
+- it: rejects a model bucket as a page semaphore tier
+  set:
+    config.parse.pageSemaphore:
+      "model:ocria-1:agentic": {floor: 3}
+  template: ../templates/llamacloud/secrets/license.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "at '/config/parse/pageSemaphore': additional properties 'model:ocria-1:agentic' not allowed"
+
+- it: rejects check_interval_seconds in a page semaphore tier
+  set:
+    config.parse.pageSemaphore.agentic.check_interval_seconds: 10
+  template: ../templates/llamacloud/secrets/license.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "at '/config/parse/pageSemaphore/agentic': additional properties 'check_interval_seconds' not allowed"
+
+- it: rejects page semaphore values outside their allowed ranges
+  set:
+    config.parse.pageSemaphore.agentic_plus:
+      global_limit: 0
+      scale_up_pages_per_min: 0
+      global_scale_up_ratio_per_min: -0.5
+      target_utilization: 0
+  template: ../templates/llamacloud/secrets/license.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "at '/config/parse/pageSemaphore/agentic_plus/global_limit'"
+    - failedTemplate:
+        errorPattern: "at '/config/parse/pageSemaphore/agentic_plus/scale_up_pages_per_min'"
+    - failedTemplate:
+        errorPattern: "at '/config/parse/pageSemaphore/agentic_plus/global_scale_up_ratio_per_min'"
+    - failedTemplate:
+        errorPattern: "at '/config/parse/pageSemaphore/agentic_plus/target_utilization'"
+
+- it: accepts the active per-model Bedrock override keys
   set:
     config:
       llms:
         awsBedrock:
           region: us-east-1
           sonnet3_5ModelVersionName: "us.anthropic.claude-3-5-sonnet-20240620-v1:0"
-          sonnet3_7ModelVersionName: "us.anthropic.claude-3-7-sonnet-20250219-v1:0"
-          sonnet4_0ModelVersionName: "us.anthropic.claude-sonnet-4-20250514-v1:0"
           sonnet4_5ModelVersionName: "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
-          haiku3_5ModelVersionName: "us.anthropic.claude-3-5-haiku-20241022-v1:0"
           haiku4_5ModelVersionName: "us.anthropic.claude-haiku-4-5-20251001-v1:0"
   template: ../templates/llamacloud/secrets/llm.aws.yaml
   asserts:
@@ -169,18 +201,6 @@ tests:
     - equal:
         path: .data.BEDROCK_ANTHROPIC_SONNET_3_5_MODEL_ID
         value: dXMuYW50aHJvcGljLmNsYXVkZS0zLTUtc29ubmV0LTIwMjQwNjIwLXYxOjA=
-    - notExists:
-        path: .data.AWS_BEDROCK_SONNET_3_7_MODEL_VERSION_NAME
-    - notExists:
-        path: .data.BEDROCK_ANTHROPIC_SONNET_3_7_VERSION_NAME
-    - notExists:
-        path: .data.BEDROCK_ANTHROPIC_SONNET_3_7_MODEL_ID
-    - notExists:
-        path: .data.AWS_BEDROCK_SONNET_4_0_MODEL_VERSION_NAME
-    - notExists:
-        path: .data.BEDROCK_ANTHROPIC_SONNET_4_0_VERSION_NAME
-    - notExists:
-        path: .data.BEDROCK_ANTHROPIC_SONNET_4_0_MODEL_ID
     - equal:
         path: .data.AWS_BEDROCK_SONNET_4_5_MODEL_VERSION_NAME
         value: dXMuYW50aHJvcGljLmNsYXVkZS1zb25uZXQtNC01LTIwMjUwOTI5LXYxOjA=
@@ -190,12 +210,6 @@ tests:
     - equal:
         path: .data.BEDROCK_ANTHROPIC_SONNET_4_5_MODEL_ID
         value: dXMuYW50aHJvcGljLmNsYXVkZS1zb25uZXQtNC01LTIwMjUwOTI5LXYxOjA=
-    - notExists:
-        path: .data.AWS_BEDROCK_HAIKU_3_5_MODEL_VERSION_NAME
-    - notExists:
-        path: .data.BEDROCK_ANTHROPIC_HAIKU_3_5_VERSION_NAME
-    - notExists:
-        path: .data.BEDROCK_ANTHROPIC_HAIKU_3_5_MODEL_ID
     - equal:
         path: .data.AWS_BEDROCK_HAIKU_4_5_MODEL_VERSION_NAME
         value: dXMuYW50aHJvcGljLmNsYXVkZS1oYWlrdS00LTUtMjAyNTEwMDEtdjE6MA==
@@ -398,16 +412,77 @@ tests:
     - failedTemplate:
         errorPattern: "additional properties 'llamaParse' not allowed"
 
-- it: accepts and ignores retired jobsService values from older values files
+- it: rejects retired usage configuration
+  set:
+    usage:
+      image: docker.io/llamaindex/llamacloud-backend:0.13.0
+  asserts:
+    - failedTemplate:
+        errorPattern: "additional properties 'usage' not allowed"
+
+- it: rejects retired jobsService configuration
   set:
     jobsService:
       image: docker.io/llamaindex/llamacloud-backend:0.11.4
-      resources:
-        requests:
-          cpu: 250m
-      horizontalPodAutoscalerSpec:
-        minReplicas: 1
+  asserts:
+    - failedTemplate:
+        errorPattern: "additional properties 'jobsService' not allowed"
+
+- it: rejects removed layout V3 and retired compatibility alias keys
+  set:
+    llamaParseLayoutDetectionApiV3:
+      replicas: 1
+    config:
+      parseLayoutDetectionV3:
+        enabled: true
+      extraction:
+        multimodalModel: openai-gpt-4-1
+      parse:
+        concurrency:
+          layoutExtractionV2Concurrency: "10"
+          layoutExtractionV3Concurrency: "10"
+      llms:
+        awsBedrock:
+          sonnet3_7ModelVersionName: "x"
+          sonnet4_0ModelVersionName: "x"
+          haiku3_5ModelVersionName: "x"
   template: ../templates/llamacloud/secrets/license.yaml
   asserts:
-    - isKind:
-        of: Secret
+    - failedTemplate:
+        errorPattern: "additional properties 'llamaParseLayoutDetectionApiV3' not allowed"
+    - failedTemplate:
+        errorPattern: "at '/config': additional properties 'parseLayoutDetectionV3' not allowed"
+    - failedTemplate:
+        errorPattern: "at '/config/extraction': additional properties 'multimodalModel' not allowed"
+    - failedTemplate:
+        errorPattern: "at '/config/parse/concurrency': additional properties"
+    - failedTemplate:
+        errorPattern: "at '/config/llms/awsBedrock': additional properties"
+
+- it: rejects removed config.parseOcr.allInOne and llamaParseOcr.allInOneImage keys
+  set:
+    config:
+      parseOcr:
+        allInOne: true
+    llamaParseOcr:
+      allInOneImage: docker.io/llamaindex/llamacloud-ocr-all-in-one:0.14.0
+  template: ../templates/llamacloud/secrets/license.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "at '/config/parseOcr': additional properties 'allInOne' not allowed"
+    - failedTemplate:
+        errorPattern: "at '/llamaParseOcr': additional properties 'allInOneImage' not allowed"
+
+- it: rejects unknown keys inside config.parseModels and llamaParseModels
+  set:
+    config:
+      parseModels:
+        enabled: true
+    llamaParseModels:
+      imagePullPolice: Always
+  template: ../templates/llamacloud/secrets/license.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "at '/config/parseModels': additional properties 'enabled' not allowed"
+    - failedTemplate:
+        errorPattern: "at '/llamaParseModels': additional properties 'imagePullPolice' not allowed"

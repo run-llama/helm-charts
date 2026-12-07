@@ -158,10 +158,18 @@ Parameters:
 - name: OCRIA_CAPACITY_RETRY_BUDGET_MS
   value: {{ ((.root.Values.config).parse).ocriaCapacityRetryBudgetMs | quote }}
 {{- end }}
-{{- include "llamacloud.tls.env" (dict "root" .root "redisNode" true "temporal" true) }}
-{{- if (.component).extraEnvVariables }}
-{{ toYaml (.component).extraEnvVariables }}
+{{- with ((.root.Values.config).parse).pageSemaphore }}
+{{- $buckets := deepCopy . }}
+{{- range $tier := list "cost_effective" "agentic" }}
+{{- if hasKey $buckets $tier }}
+{{- $_ := set $buckets (printf "model:ocria-1:%s" $tier) (index $buckets $tier) }}
 {{- end }}
+{{- end }}
+- name: PARSE_PAGE_SEMAPHORE_BUCKET_SCALING
+  value: {{ $buckets | mustToJson | quote }}
+{{- end }}
+{{- include "llamacloud.tls.env" (dict "root" .root "redisNode" true "temporal" true) }}
+{{ include "llamacloud.parseWorkflow.extraEnv" . }}
 {{- end }}
 
 {{/*
@@ -223,6 +231,7 @@ DEBUG_MODE: {{ ((.root.Values.config).parse).debugMode | default false | quote }
 {{- /* Installs keep running legacy Parse tier versions as pinned; SaaS
    runs them as each tier's latest. */}}
 LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS: "true"
+OCR_LANGUAGE_DETECTION_ENABLED: {{ ((.root.Values.config).parse).ocrLanguageDetectionEnabled | default false | quote }}
 
 {{- if ((.root.Values.config).parse).preferedPremiumModel }}
 PREFERED_PREMIUM_MODE_MODEL: {{ ((.root.Values.config).parse).preferedPremiumModel | quote }}

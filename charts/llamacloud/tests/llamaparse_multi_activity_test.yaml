@@ -72,6 +72,54 @@ tests:
           name: PARSE_WORKER_ROLE
           value: consolidated
 
+- it: leaves page semaphore scaling unset on the default Parse worker
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts: &noPageSemaphoreEnv
+    - notContains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: PARSE_PAGE_SEMAPHORE_BUCKET_SCALING
+        any: true
+
+- it: leaves page semaphore scaling unset on the quarantine worker by default
+  set:
+    config.parse.quarantineWorkerEnabled: true
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse-quarantine
+  asserts: *noPageSemaphoreEnv
+
+- it: fans out configured page semaphore tiers on the normal Parse worker
+  set: &pageSemaphoreValues
+    config.parse.quarantineWorkerEnabled: true
+    config.parse.pageSemaphore:
+      cost_effective:
+        floor: 3
+        scale_up_pages_per_min: 2.5
+      agentic:
+        global_limit: 53
+        global_floor: 15
+      agentic_plus:
+        limit: 9
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts: &pageSemaphoreFanout
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: PARSE_PAGE_SEMAPHORE_BUCKET_SCALING
+          value: '{"agentic":{"global_floor":15,"global_limit":53},"agentic_plus":{"limit":9},"cost_effective":{"floor":3,"scale_up_pages_per_min":2.5},"model:ocria-1:agentic":{"global_floor":15,"global_limit":53},"model:ocria-1:cost_effective":{"floor":3,"scale_up_pages_per_min":2.5}}'
+
+- it: fans out configured page semaphore tiers on the quarantine worker
+  set: *pageSemaphoreValues
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse-quarantine
+  asserts: *pageSemaphoreFanout
+
 - it: enabling multi-activity rolls llamacloud onto the served workflow
   set:
     config.parse.multiActivityWorkflowEnabled: true
@@ -123,3 +171,119 @@ tests:
         content:
           name: MULTI_ACTIVITY_WORKFLOW_PERCENTAGE
         any: true
+
+- it: loads the Parse worker retirement policy into the API cache process
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+          value: "true"
+
+- it: applies the worker retirement override to API cache lookups
+  set:
+    temporalWorkloads.llamaParse.extraEnvVariables:
+      - name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+        value: "false"
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+          value: "false"
+
+- it: quarantine workers inherit the main worker retirement override
+  set:
+    config.parse.quarantineWorkerEnabled: true
+    temporalWorkloads.llamaParse.extraEnvVariables:
+      - name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+        value: "false"
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse-quarantine
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+          value: "false"
+
+- it: accepts equivalent mixed case version policies
+  set:
+    backend.extraEnvVariables:
+      - name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+        value: "TRUE"
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+          value: "true"
+
+- it: delegates retirement to the worker for a pod-dependent version policy
+  set:
+    temporalWorkloads.llamaParse.extraEnvVariables:
+      - name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+        value: "$(WORKER_FLAG)"
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: JOB_IDEMPOTENCY_PARSE_RUNTIME_VERSION_SCOPE
+          value: main
+
+- it: keeps optional policy references in the Parse pod
+  set:
+    temporalWorkloads.llamaParse.extraEnvVariables:
+      - name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+        valueFrom:
+          secretKeyRef:
+            name: version-settings
+            key: keep-legacy
+            optional: true
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+          valueFrom:
+            secretKeyRef:
+              name: version-settings
+              key: keep-legacy
+              optional: true
+
+- it: delegates a legacy pin when the quarantine worker has a different policy
+  set:
+    config.parse.quarantineWorkerEnabled: true
+    temporalWorkloads.llamaParseQuarantine.extraEnvVariables:
+      - name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+        value: "false"
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: JOB_IDEMPOTENCY_PARSE_RUNTIME_VERSION_SCOPE
+          value: quarantine
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: LLAMAPARSE_DO_NOT_RETIRE_LEGACY_TIER_VERSIONS
+          value: "true"

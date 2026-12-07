@@ -79,12 +79,12 @@ Parameters:
 - root: $
 */}}
 {{ define "llamacloud.component.backend.env" }}
+- name: AGENT_DEPLOYMENTS_ENABLED_BY_DEFAULT
+  value: {{ ne (include "llamacloud.llamaAgents.enabled" .root) "" | quote }}
 {{- include "llamacloud.parseWorkflow.env" .root }}
 {{- include "llamacloud.managedInference.env" (dict "root" .root) }}
 {{- include "llamacloud.tls.env" (dict "root" .root "postgresql" true "redisPython" true "temporal" true) }}
-{{- if (.component).extraEnvVariables }}
-{{ toYaml (.component).extraEnvVariables }}
-{{- end }}
+{{ include "llamacloud.parseWorkflow.extraEnv" . }}
 {{- end }}
 
 {{/*

@@ -153,7 +153,6 @@ config:
     enabled: true
 
   extraction:
-    multimodalModel: "openai-gpt-4-1"
     schemaGenerationModel: "openai-gpt-4-1-mini"
     maxPages: 500
     maxFileSizeMb: 100
@@ -179,14 +178,14 @@ config:
     enabled: true
 
 frontend:
-  image: docker.io/llamaindex/llamacloud-frontend:0.13.0
+  image: docker.io/llamaindex/llamacloud-frontend:0.14.0
   resources:
     requests:
       cpu: "250m"
       memory: "256Mi"
 
 backend:
-  image: docker.io/llamaindex/llamacloud-backend:0.13.0
+  image: docker.io/llamaindex/llamacloud-backend:0.14.0
   resources: 
     requests:
       cpu: "250m"
@@ -198,7 +197,7 @@ backend:
     value: "<REPLACE>"
 
 llamaParseOcr:
-  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.13.0
+  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.0
   resources:
     requests:
       cpu: "250m"
@@ -220,16 +219,9 @@ llamaParseLayoutDetectionApi:
   - name: AWS_SECRET_ACCESS_KEY
     value: "<REPLACE>"
 
-usage:
-  image: docker.io/llamaindex/llamacloud-backend:0.13.0
-  resources:
-    requests:
-      cpu: "250m"
-      memory: "256Mi"
-
 temporalWorkloads:
   llamaParse:
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.13.0
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.0
     resources:
       requests:
         cpu: "250m"
@@ -242,7 +234,7 @@ temporalWorkloads:
 
   workers:
     temporal-jobs-worker:
-      image: docker.io/llamaindex/llamacloud-backend:0.13.0
+      image: docker.io/llamaindex/llamacloud-backend:0.14.0
       imagePullPolicy: IfNotPresent
       resources:
         requests:

@@ -36,10 +36,10 @@ Tabulate the pod list. Note the **deployment naming convention**: the LlamaCloud
 | Backend | `llamacloud-*` (bare, not `llamacloud-backend`) | 1+ Ready |
 | Frontend | `llamacloud-web-*` | 1+ Ready |
 | Jobs service (chart 0.11.4 and earlier) | `llamacloud-operator-*` | 1+ Ready; chart 0.12.0 removed it |
-| Usage / telemetry | `llamacloud-telemetry-*` | 1 Ready |
+| Usage / telemetry (chart 0.13.0 and earlier) | `llamacloud-telemetry-*` | 1 Ready; chart 0.14.0 removed it |
 | Parse OCR (GPU) | `llamacloud-ocr-*` | 0+ Ready depending on `config.parseOcr.enabled` |
 | Layout detection (GPU) | `llamacloud-layout-*` | 0+ depending on `config.parseLayoutDetection.enabled` |
-| Layout V3 (GPU) | `llamacloud-layout-v3-*` | 0+ depending on `config.parseLayoutDetectionV3.enabled` |
+| Layout (GPU/CPU) | `llamacloud-layout-*` | 0+ depending on `config.parseLayoutDetection.enabled` |
 | Parse Temporal worker | `llamacloud-temporal-parse-*` | 1+ Ready |
 | Parse quarantine worker | `llamacloud-temporal-parse-quarantine-*` | 1+ Ready when `config.parse.quarantineWorkerEnabled: true` |
 | Jobs Temporal worker | `temporal-jobs-worker-*` | 1+ Ready |

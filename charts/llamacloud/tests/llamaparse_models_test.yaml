@@ -1,0 +1,712 @@
+suite: llamaparse-models-tests
+
+templates:
+- ../templates/llamacloud/deployment.yaml
+
+release:
+  name: test-release
+  namespace: test-namespace
+
+capabilities:
+  majorVersion: 1
+  minorVersion: 31
+  apiVersions:
+    - monitoring.coreos.com/v1
+
+tests:
+- it: renders dedicated llamacloud-parse-models Deployment in GPU mode with ALL_IN_ONE_MODE=all
+  set: &base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: true
+    redis:
+      host: test-redis
+      port: "6379"
+      password: test-pass
+    postgresql:
+      host: test-pg
+      port: "5432"
+      username: test-user
+      password: test-pass
+      database: test-db
+    mongodb:
+      host: mongodb
+      username: test-mongo-user
+      password: test-mongo-pass
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - isKind:
+        of: Deployment
+    - equal:
+        path: spec.selector.matchLabels["app.kubernetes.io/name"]
+        value: llamacloud-parse-models
+    - equal:
+        path: spec.template.spec.serviceAccountName
+        value: llamacloud-parse-models
+    - equal:
+        path: spec.template.spec.terminationGracePeriodSeconds
+        value: 60
+    - equal:
+        path: spec.template.spec.containers[0].name
+        value: llamacloud-parse-models
+    - equal:
+        path: spec.template.spec.containers[0].ports[0].containerPort
+        value: 8080
+    - equal:
+        path: spec.template.spec.containers[0].command
+        value:
+          - serve
+    - matchRegex:
+        path: spec.template.spec.containers[0].image
+        pattern: "^docker\\.io/llamaindex/llamacloud-ocr-all-in-one:[^-]+$"
+    - equal:
+        path: spec.template.spec.containers[0].resources.requests["nvidia.com/gpu"]
+        value: 1
+    - equal:
+        path: spec.template.spec.containers[0].resources.limits["nvidia.com/gpu"]
+        value: 1
+    - equal:
+        path: spec.template.spec.containers[0].env
+        value:
+          - name: ALL_IN_ONE_MODE
+            value: "all"
+    - contains:
+        path: spec.template.spec.containers[0].envFrom
+        content:
+          secretRef:
+            name: llamacloud-license-key
+    - equal:
+        path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+        value: /health
+    - equal:
+        path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+        value: /health
+    - equal:
+        path: spec.template.spec.containers[0].startupProbe
+        value:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 32
+
+- it: suppresses standalone OCR and Layout Deployments when parseModels.allInOne is enabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  asserts:
+    - containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-parse-models
+        any: true
+    - not: true
+      containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-ocr
+        any: true
+    - not: true
+      containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-layout
+        any: true
+
+- it: uses CPU image suffix and omits GPU resources when config.parseModels.gpu is false
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: true
+        gpu: false
+      parseLayoutDetection:
+        enabled: true
+        gpu: false
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - matchRegex:
+        path: spec.template.spec.containers[0].image
+        pattern: "^docker\\.io/llamaindex/llamacloud-ocr-all-in-one:.+-cpu$"
+    - notExists:
+        path: spec.template.spec.containers[0].resources.requests["nvidia.com/gpu"]
+    - notExists:
+        path: spec.template.spec.containers[0].resources.limits["nvidia.com/gpu"]
+
+- it: keeps explicit llamaParseModels.image verbatim in CPU mode
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: true
+        gpu: false
+      parseLayoutDetection:
+        enabled: true
+        gpu: false
+    llamaParseModels:
+      image: "registry.example.test/llamacloud-ocr-all-in-one-go-cpu:dev-1@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.template.spec.containers[0].image
+        value: "registry.example.test/llamacloud-ocr-all-in-one-go-cpu:dev-1@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+- it: renders custom GPU count and resource name when config.parseModels.gpu is true
+  set:
+    <<: *base
+    llamaParseModels:
+      gpuCount: 2
+      gpuResourceName: example.com/gpu
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.template.spec.containers[0].resources.requests["example.com/gpu"]
+        value: 2
+    - equal:
+        path: spec.template.spec.containers[0].resources.limits["example.com/gpu"]
+        value: 2
+
+- it: sets ALL_IN_ONE_MODE=ocr when only parseOcr is enabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: false
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.template.spec.containers[0].env
+        value:
+          - name: ALL_IN_ONE_MODE
+            value: "ocr"
+
+- it: sets ALL_IN_ONE_MODE=layout when only parseLayoutDetection is enabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: false
+      parseLayoutDetection:
+        enabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.template.spec.containers[0].env
+        value:
+          - name: ALL_IN_ONE_MODE
+            value: "layout"
+
+- it: allows matching ALL_IN_ONE_MODE in llamaParseModels.extraEnvVariables without duplicate entries
+  set:
+    <<: *base
+    llamaParseModels:
+      extraEnvVariables:
+        - name: ALL_IN_ONE_MODE
+          value: "all"
+        - name: OCR_TRITON_INSTANCE_COUNT_PER_GPU
+          value: "4"
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.template.spec.containers[0].env
+        value:
+          - name: ALL_IN_ONE_MODE
+            value: "all"
+          - name: OCR_TRITON_INSTANCE_COUNT_PER_GPU
+            value: "4"
+
+- it: fails when llamaParseModels.extraEnvVariables overrides ALL_IN_ONE_MODE to a conflicting value
+  set:
+    <<: *base
+    llamaParseModels:
+      extraEnvVariables:
+        - name: ALL_IN_ONE_MODE
+          value: "ocr"
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "ALL_IN_ONE_MODE is derived from config\\.parseOcr\\.enabled and config\\.parseLayoutDetection\\.enabled"
+
+- it: fails when llamaParseModels.extraEnvVariables sets ALL_IN_ONE_MODE via valueFrom
+  set:
+    <<: *base
+    llamaParseModels:
+      extraEnvVariables:
+        - name: ALL_IN_ONE_MODE
+          valueFrom:
+            configMapKeyRef:
+              name: custom-cm
+              key: mode
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "ALL_IN_ONE_MODE is derived from config\\.parseOcr\\.enabled and config\\.parseLayoutDetection\\.enabled"
+
+- it: sets GODEBUG=fips140=on when fips.enabled is true
+  set:
+    <<: *base
+    fips:
+      enabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: GODEBUG
+          value: fips140=on
+        count: 1
+
+- it: keeps form-field detection standalone alongside parseModels.allInOne (including mixed GPU/CPU)
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: true
+        gpu: false
+      parseLayoutDetection:
+        enabled: true
+        gpu: false
+      parseFormFieldDetection:
+        enabled: true
+        gpu: true
+  template: ../templates/llamacloud/deployment.yaml
+  asserts:
+    - containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-parse-models
+        any: true
+    - containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-form-field-detection
+        any: true
+
+- it: allows disabled model with stale gpu true when parseModels.gpu is false
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: false
+        gpu: true
+      parseLayoutDetection:
+        enabled: true
+        gpu: false
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.template.spec.containers[0].env
+        value:
+          - name: ALL_IN_ONE_MODE
+            value: "layout"
+
+- it: fails when neither OCR nor Layout is enabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+      parseOcr:
+        enabled: false
+      parseLayoutDetection:
+        enabled: false
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorMessage: config.parseModels.allInOne requires config.parseOcr.enabled or config.parseLayoutDetection.enabled
+
+- it: fails when parseModels.gpu is false while enabled parseOcr.gpu is true
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: true
+        gpu: true
+      parseLayoutDetection:
+        enabled: true
+        gpu: false
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "config\\.parseModels\\.gpu is false"
+
+- it: fails when parseModels.gpu is false while enabled parseLayoutDetection.gpu is true
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: true
+        gpu: false
+      parseLayoutDetection:
+        enabled: true
+        gpu: true
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "config\\.parseModels\\.gpu is false"
+
+- it: fails when parseModels.allInOne would drop Layout VLLM_API_KEY auth
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: false
+      parseLayoutDetection:
+        enabled: true
+    llamaParseLayoutDetectionApi:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: layout-secret
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorMessage: config.parseModels.allInOne suppresses the standalone Layout deployment; move or match VLLM_API_KEY on llamaParseModels.extraEnvVariables so Layout requests stay authenticated
+
+- it: fails when parseModels.allInOne would drop OCR VLLM_API_KEY auth
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: false
+    llamaParseOcr:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: ocr-secret
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorMessage: config.parseModels.allInOne suppresses the standalone OCR deployment; move or match VLLM_API_KEY on llamaParseModels.extraEnvVariables so OCR requests stay authenticated
+
+- it: allows parseModels.allInOne when llamaParseModels matches OCR VLLM_API_KEY valueFrom auth and Layout is disabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: false
+    llamaParseOcr:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ocr-auth
+              key: api-key
+    llamaParseModels:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ocr-auth
+              key: api-key
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ocr-auth
+              key: api-key
+        count: 1
+
+- it: allows parseModels.allInOne when OCR, Layout, and llamaParseModels share matching VLLM_API_KEY valueFrom auth
+  set:
+    <<: *base
+    llamaParseOcr:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: models-auth
+              key: api-key
+    llamaParseLayoutDetectionApi:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: models-auth
+              key: api-key
+    llamaParseModels:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: models-auth
+              key: api-key
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: models-auth
+              key: api-key
+        count: 1
+
+- it: fails when OCR sets VLLM_API_KEY while enabled Layout has no VLLM_API_KEY
+  set:
+    <<: *base
+    llamaParseOcr:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: ocr-secret
+    llamaParseModels:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: ocr-secret
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "conflicting VLLM_API_KEY entries"
+
+- it: fails when OCR and Layout set conflicting VLLM_API_KEY entries
+  set:
+    <<: *base
+    llamaParseOcr:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: ocr-secret
+    llamaParseLayoutDetectionApi:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: layout-secret
+    llamaParseModels:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: ocr-secret
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "conflicting VLLM_API_KEY entries"
+
+- it: annotates Parse worker pod template when parseModels.allInOne is enabled so cutover rolls pods
+  set:
+    <<: *base
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - equal:
+        path: spec.template.metadata.annotations["checksum/parse-models"]
+        value: 7733e4487e40aa6054f318969c12bf09dfff87217155b52c7ef8d23cfc03bf61
+
+- it: changes Parse worker checksum/parse-models between OCR+Layout and OCR-only
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: false
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - equal:
+        path: spec.template.metadata.annotations["checksum/parse-models"]
+        value: 38296c6738e34026a67c7dd0560c5da4173d22f5cc74891d4589d3aec22245ba
+    - notEqual:
+        path: spec.template.metadata.annotations["checksum/parse-models"]
+        value: 7733e4487e40aa6054f318969c12bf09dfff87217155b52c7ef8d23cfc03bf61
+
+- it: omits parseModels Parse worker annotation when parseModels.allInOne is disabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: false
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - notExists:
+        path: spec.template.metadata.annotations["checksum/parse-models"]
+
+- it: omits parseModels Parse worker annotation when config.managedInference.url is set
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      managedInference:
+        url: https://us.inference.cloud.llamaindex.ai
+        apiKey: test-key
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - notExists:
+        path: spec.template.metadata.annotations["checksum/parse-models"]
+
+- it: suppresses llamacloud-parse-models when config.managedInference.url is set
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      managedInference:
+        url: https://us.inference.cloud.llamaindex.ai
+        apiKey: test-key
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  asserts:
+    - not: true
+      containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-parse-models
+        any: true

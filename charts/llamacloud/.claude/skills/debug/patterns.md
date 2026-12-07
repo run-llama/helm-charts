@@ -237,12 +237,12 @@ Same root causes as OCR pods Pending. Same fix.
 
 **Likely causes:**
 - `imagePullSecrets` not configured (private registry without auth).
-- The image tag in `llamaParseLayoutDetectionApiV3.image` doesn't exist at the configured registry.
+- The image tag in `llamaParseLayoutDetectionApi.image` doesn't exist at the configured registry.
 - `imagePullPolicy: IfNotPresent` was set with the assumption that the image is pre-loaded onto the node (e.g. baked into a custom node image), but the node it landed on doesn't have it. `IfNotPresent` only avoids the pull if the image is *already on the node*; on a fresh node with no cached image, the pull still has to succeed.
 
 **Fix:** either configure `imagePullSecrets` (`examples/private-registry-config.yaml` shows the shape, layered on top of a base values file) and let the kubelet pull on-demand, or ensure the image is reachable from every node the pod might land on.
 
-**Field:** `llamaParseLayoutDetectionApiV3.image`, `llamaParseLayoutDetectionApiV3.imagePullPolicy`, `imagePullSecrets`.
+**Field:** `llamaParseLayoutDetectionApi.image`, `llamaParseLayoutDetectionApi.imagePullPolicy`, `imagePullSecrets`.
 
 ---
 

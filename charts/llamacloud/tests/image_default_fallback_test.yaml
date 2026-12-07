@@ -53,19 +53,6 @@ tests:
         path: .spec.template.spec.containers[0].image
         value: docker.io/llamaindex/llamacloud-frontend:9.9.9
 
-- it: usage image falls back to chart.AppVersion when usage.image is emptied
-  set:
-    usage:
-      image: ""
-  template: ../templates/llamacloud/deployment.yaml
-  documentSelector:
-    path: metadata.name
-    value: llamacloud-telemetry
-  asserts:
-    - equal:
-        path: .spec.template.spec.containers[0].image
-        value: docker.io/llamaindex/llamacloud-backend:9.9.9
-
 - it: llamaParseLayoutDetectionApi image falls back to chart.AppVersion when emptied
   set:
     config:
@@ -114,22 +101,6 @@ tests:
         path: .spec.template.spec.containers[0].image
         value: registry.example.com/layout-v3@sha256:abcdef
 
-- it: llamaParseLayoutDetectionApiV3 image falls back to chart.AppVersion when emptied
-  set:
-    config:
-      parseLayoutDetectionV3:
-        enabled: true
-    llamaParseLayoutDetectionApiV3:
-      image: ""
-  template: ../templates/llamacloud/deployment.yaml
-  documentSelector:
-    path: metadata.name
-    value: llamacloud-layout-v3
-  asserts:
-    - equal:
-        path: .spec.template.spec.containers[0].image
-        value: docker.io/llamaindex/llamacloud-layout-detection-api-v3:9.9.9-cpu
-
 - it: temporalWorkloads.llamaParse image falls back to chart.AppVersion when emptied
   set:
     temporalWorkloads:
@@ -143,6 +114,48 @@ tests:
     - equal:
         path: .spec.template.spec.containers[0].image
         value: docker.io/llamaindex/llamacloud-llamaparse:9.9.9
+
+- it: llamaParseModels image falls back to chart.AppVersion when emptied (CPU and GPU)
+  set:
+    config:
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: true
+    llamaParseModels:
+      image: ""
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: .spec.template.spec.containers[0].image
+        value: docker.io/llamaindex/llamacloud-ocr-all-in-one:9.9.9-cpu
+
+- it: llamaParseModels GPU image falls back to chart.AppVersion without -cpu suffix when emptied
+  set:
+    config:
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: true
+    llamaParseModels:
+      image: ""
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: .spec.template.spec.containers[0].image
+        value: docker.io/llamaindex/llamacloud-ocr-all-in-one:9.9.9
 
 - it: llamaParseOcr image falls back to chart.AppVersion when emptied (via explicit empty-branch logic)
   # llamaParseOcr uses an explicit if/else in its helper rather than `| default`,
