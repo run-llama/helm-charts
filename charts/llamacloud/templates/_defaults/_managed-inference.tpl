@@ -44,7 +44,7 @@ form-field detection routes. Each follows the setting that gates its route in ur
 {{- if ($config.parseOcr).enabled }}
 {{- $names = append $names "OCR_SERVICE_TOKEN" }}
 {{- end }}
-{{- if or ($config.parseLayoutDetectionV3).enabled ($config.parseLayoutDetection).enabled }}
+{{- if ($config.parseLayoutDetection).enabled }}
 {{- $names = append $names "LAYOUT_EXTRACTION_V3_MODAL_TOKEN" }}
 {{- end }}
 {{- if ($config.parseFormFieldDetection).enabled }}

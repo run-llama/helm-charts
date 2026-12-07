@@ -52,7 +52,7 @@ postgresql:
   ## @param postgresql.disablePreparedStatements Disable asyncpg server-side prepared statements. Required when this host is a transaction-mode pooler (PgBouncer 1.21+); leave false for a direct connection, where prepared statements are faster.
   disablePreparedStatements: false
 
-  ## TLS for the backend, usage and Python Temporal worker pods, which connect to this host.
+  ## TLS for the backend and Python Temporal worker pods, which connect to this host.
   ## Unset keeps today's behavior: the drivers use `prefer`, which encrypts when the server
   ## offers TLS but never checks its certificate and falls back to plaintext. Use
   ## `verify-full` to require TLS and verify the certificate and hostname. A bundled
@@ -113,7 +113,7 @@ redis:
   ## default, not the hostname: the Redis 5 client they replaced never did, and a cluster
   ## that advertises nodes by IP address fails the check. The Node components (parse
   ## worker, MCP) already verify both. See docs/datastore-tls.md.
-  ## @param redis.sslCheckHostname Check that the Redis certificate names the host, in the backend, usage and Python Temporal worker pods. Requires `rediss`.
+  ## @param redis.sslCheckHostname Check that the Redis certificate names the host, in the backend and Python Temporal worker pods. Requires `rediss`.
   sslCheckHostname: false
   sslCaCert:
     ## @param redis.sslCaCert.secretName Secret holding a PEM CA bundle to verify Redis against, mounted at `/etc/llamacloud/tls/redis/ca.crt`. Empty uses the image's system CA store. Node components get it through NODE_EXTRA_CA_CERTS. Requires `rediss`.
@@ -144,7 +144,7 @@ temporal:
   host: ""
   ## @param temporal.port Temporal port (ignored when deploy is true, auto-configured to subchart)
   port: 7233
-  ## TLS from LlamaCloud's clients (API, workers, usage, the search-attributes job) to an
+  ## TLS from LlamaCloud's clients (API, workers, the search-attributes job) to an
   ## external Temporal frontend. Not supported with `deploy: true`: the bundled frontend
   ## serves plaintext gRPC. See docs/datastore-tls.md.
   tls:
@@ -405,7 +405,7 @@ bifrost:
 bifrost-subchart:
   image:
     ## @param bifrost-subchart.image.tag Bifrost container image tag. Pinned independently of the upstream chart appVersion. Override to use a different Bifrost release.
-    tag: "v2.4.0"
+    tag: "v2.8.0"
   bifrost:
     client:
       ## @param bifrost-subchart.bifrost.client.enforceAuthOnInference Require a Bifrost virtual key (sk-bf-*) on inference requests. Defaults to false so the basic LlamaCloud integration works without keys: set provider keys under bifrost-subchart.bifrost.providers, then point LlamaCloud at Bifrost via config.llms.providerConfigs with any non-empty placeholder api_key. Set true to issue per-tenant virtual keys passed in the x-bf-vk header.
@@ -530,14 +530,8 @@ config:
       secretAccessKey: ""
       ## @param config.llms.awsBedrock.sonnet3_5ModelVersionName Sonnet 3.5 model version name example. Usually needs a 'us.', 'global.', or 'eu.' prefix.
       sonnet3_5ModelVersionName: "anthropic.claude-3-5-sonnet-20240620-v1:0"
-      ## @param config.llms.awsBedrock.sonnet3_7ModelVersionName Ignored. Claude Sonnet 3.7 is retired on Bedrock; the key is kept so existing values files still validate.
-      sonnet3_7ModelVersionName: ""
-      ## @param config.llms.awsBedrock.sonnet4_0ModelVersionName Ignored. Claude Sonnet 4.0 is retired on Bedrock; the key is kept so existing values files still validate.
-      sonnet4_0ModelVersionName: ""
       ## @param config.llms.awsBedrock.sonnet4_5ModelVersionName Sonnet 4.5 model version name example. Usually needs a 'us.', 'global.', or 'eu.' prefix.
       sonnet4_5ModelVersionName: "anthropic.claude-sonnet-4-5-20250929-v1:0"
-      ## @param config.llms.awsBedrock.haiku3_5ModelVersionName Ignored. Claude Haiku 3.5 is retired on Bedrock; the key is kept so existing values files still validate.
-      haiku3_5ModelVersionName: ""
       ## @param config.llms.awsBedrock.haiku4_5ModelVersionName Haiku 4.5 model version name example. Usually needs a 'us.', 'global.', or 'eu.' prefix.
       haiku4_5ModelVersionName: "anthropic.claude-haiku-4-5-20251001-v1:0"
       ## @param config.llms.awsBedrock.secret Name of the existing secret to use for the AWS Bedrock API key
@@ -614,7 +608,7 @@ config:
     ## An entry names a row by its `id` in `providerConfigs`, or an ordered list of row ids.
     ## `model` sets the default role. `models` sets named roles:
     ## Parse accepts charts and forms; Extract accepts vision, vision.safety, vision.fallback,
-    ## agent, agent.light and citations. The most specific matching selector wins per role.
+    ## agent, agent.light, agent.heavy and citations. The most specific matching selector wins per role.
     ## A deployment without Agentic Plus's default planner and specialist models names its own
     ## through the parse/agentic_plus/** roles planner, specialist and forms.
     ##
@@ -707,7 +701,7 @@ config:
   ## without them the backend refuses to store the credential rather than keeping it in the clear.
   # @schema additionalProperties: false
   connectors:
-    ## @param config.connectors.enabledAuthTypes Comma-separated `integration:auth_type` pairs this deployment offers. The backend refuses any other pair, and the "Add connection" dialog offers only the pairs listed here whose keys are set. Available pairs: google_drive:oauth, google_drive:service_account, sharepoint:oauth, sharepoint:service_account, s3:service_account, confluence:oauth, confluence:api_key, jira:oauth, jira:api_key. Set it empty to offer no connectors.
+    ## @param config.connectors.enabledAuthTypes Comma-separated `integration:auth_type` pairs this deployment offers. The backend refuses any other pair, and the "Add connection" dialog offers only the pairs listed here whose keys are set. Available pairs: google_drive:oauth, google_drive:service_account, sharepoint:oauth, sharepoint:service_account, s3:service_account, confluence:oauth, confluence:api_key, jira:oauth, jira:api_key, github:api_key. Set it empty to offer no connectors.
     enabledAuthTypes: "google_drive:oauth,google_drive:service_account,sharepoint:oauth,sharepoint:service_account,s3:service_account"
     ## @param config.connectors.oauthReturnUrl Page the OAuth provider redirects to after consent. OAuth grants are held in this deployment's own token vault. Must also be registered as a redirect URI on your OAuth app (Entra, Google). Defaults to `<scheme>://<ingress.host>/credential-brokers/return` when `ingress.host` is set.
     oauthReturnUrl: ""
@@ -769,6 +763,13 @@ config:
       frontendUrl: ""
       ## @param config.authentication.customerConfigured.baseUrl Optional WorkOS API base URL override
       baseUrl: ""
+      ## @param config.authentication.customerConfigured.e2eLoginToken Test installs only. Enables the e2e password login route behind this shared token
+      ## Setting it exposes POST /api/v1/auth/workos/e2e/login, which signs @runllama.ai accounts in
+      ## with a password outside hosted login (no SSO or MFA). Callers must send the token in the
+      ## X-E2E-Login-Token header. Leave empty on customer installs; the route then returns 404.
+      ## Adds E2E_LOGIN_ENABLED and E2E_LOGIN_TOKEN to customer-configured-auth-secret. With
+      ## `secret` set instead, put those keys in that secret.
+      e2eLoginToken: ""
       ## @param config.authentication.customerConfigured.secret Name of the existing secret to use for customer-configured WorkOS configuration
       ## Existing secrets must provide BYOC_AUTH_MODE, WORKOS_OIDC_DISCOVERY_URL, WORKOS_CLI_CLIENT_ID,
       ## WORKOS_WEB_CLIENT_ID, WORKOS_COOKIE_PASSWORD, WORKOS_API_KEY, WORKOS_REDIRECT_URI,
@@ -979,8 +980,6 @@ config:
   ## @section LlamaExtract Configuration
   # @schema additionalProperties: false
   extraction:
-    ## @param config.extraction.multimodalModel Deprecated: ignored as of chart 0.8.4; no longer rendered. The multimodal parse model defaults to openai-gpt-4-1.
-    multimodalModel: "openai-gpt-4-1"
     ## @param config.extraction.schemaGenerationModel LlamaExtract schema generation model (openai-gpt-4-1-mini)
     schemaGenerationModel: "openai-gpt-4-1-mini"
     ## @param config.extraction.maxPages LlamaExtract max pages allowed
@@ -1019,9 +1018,14 @@ config:
     preferedPremiumModel: ""
     ## @param config.parse.quarantineWorkerEnabled Deploy a dedicated LlamaParse quarantine worker (isolated poison-document lane). Off by default; nothing dispatches to its task queue unless the quarantine re-dispatch is also enabled.
     quarantineWorkerEnabled: false
-    ## @skip config.parse.multiActivityWorkflowEnabled
+    ## @param config.parse.ocrLanguageDetectionEnabled Detect each page's script and run the matching OCR language model for Fast, Cost Effective and Agentic jobs with OCR on that set no language. Off by default.
+    ocrLanguageDetectionEnabled: false
+    ## @param config.parse.multiActivityWorkflowEnabled Run Parse jobs with per-project page concurrency limits configured under `config.parse.pageSemaphore`. Off by default.
     multiActivityWorkflowEnabled: false
-    ## @skip config.parse.ocriaCapacityRetryBudgetMs
+    ## @param config.parse.pageSemaphore Per-project and optional shared page concurrency limits for `cost_effective`, `agentic`, and `agentic_plus` (applies when `config.parse.multiActivityWorkflowEnabled` is `true`). Supports `floor`, `limit`, `scale_up_pages_per_min`, `target_utilization`, `measurement_window_seconds`, `global_floor`, `global_limit`, `global_scale_up_ratio_per_min`, and `global_scale_up_pages_per_min`. Omitted keys use built-in defaults.
+    # @schema additionalProperties: false; patternProperties: {"^(cost_effective|agentic|agentic_plus)$": {type: object, additionalProperties: false, properties: {floor: {type: integer, minimum: 1}, limit: {type: integer, minimum: 1}, scale_up_pages_per_min: {type: number, exclusiveMinimum: 0}, global_floor: {type: integer, minimum: 1}, global_limit: {type: integer, minimum: 1}, global_scale_up_ratio_per_min: {type: number, minimum: 0}, global_scale_up_pages_per_min: {type: number, exclusiveMinimum: 0}, target_utilization: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1}, measurement_window_seconds: {type: number, minimum: 1}}}}
+    pageSemaphore: {}
+    ## @param config.parse.ocriaCapacityRetryBudgetMs [nullable] Retry wait budget in milliseconds when OCRia endpoints are at capacity. Leave null for the default budget, or set `0` to disable capacity retries.
     # @schema type: [integer, "null"]
     ocriaCapacityRetryBudgetMs: null
     ## @skip config.parse.resourceTuner
@@ -1047,10 +1051,6 @@ config:
       ocrConcurrency: ""
       ## @param config.parse.concurrency.layoutExtractionConcurrency layout extraction concurrency setting
       layoutExtractionConcurrency: ""
-      ## @param config.parse.concurrency.layoutExtractionV2Concurrency layout extraction v2 concurrency setting
-      layoutExtractionV2Concurrency: ""
-      ## @param config.parse.concurrency.layoutExtractionV3Concurrency Deprecated compatibility alias; use layoutExtractionConcurrency
-      layoutExtractionV3Concurrency: ""
       ## @param config.parse.concurrency.layoutModeBlockParseConcurrency layout mode block parse concurrency setting
       layoutModeBlockParseConcurrency: ""
       ## @param config.parse.concurrency.layoutModePageConcurrency layout mode page concurrency setting
@@ -1106,6 +1106,14 @@ config:
       ## @param config.parse.concurrency.anthropicHaiku45 anthropicHaiku45 concurrency setting
       anthropicHaiku45: ""
 
+  ## @section LlamaParse Models Configuration
+  # @schema additionalProperties: false
+  parseModels:
+    ## @param config.parseModels.allInOne Consolidate enabled parse model servers (OCR and Layout) into a single llamaParseModels Deployment
+    allInOne: false
+    ## @param config.parseModels.gpu Enable GPU acceleration for the consolidated all-in-one model server (if false, uses CPU backend)
+    gpu: false
+
   ## @section LlamaParse-OCR Configuration
   # @schema additionalProperties: false
   parseOcr:
@@ -1132,16 +1140,6 @@ config:
     ## @param config.parseFormFieldDetection.enabled Enable LlamaParse form field detection, in-cluster or through the managed inference gateway when config.managedInference.url is set
     enabled: false
     ## @param config.parseFormFieldDetection.gpu Enable GPU acceleration for form field detection (if false, uses CPU backend)
-    gpu: false
-
-  ## @section Layout Detection V3 (BYOC Self-Hosted) Configuration
-  ## Deprecated: use parseLayoutDetection. This alias remains supported for compatibility.
-  # @schema additionalProperties: false
-  parseLayoutDetectionV3:
-    ## @param config.parseLayoutDetectionV3.enabled Deprecated compatibility alias for config.parseLayoutDetection.enabled
-    ## Note: This is for BYOC deployments that cannot access HuggingFace inference endpoints
-    enabled: false
-    ## @param config.parseLayoutDetectionV3.gpu Deprecated compatibility alias for config.parseLayoutDetection.gpu
     gpu: false
 
   ## @section Temporal Configuration
@@ -1177,7 +1175,7 @@ config:
       # `bitnami/kubectl` only publishes `latest`; Renovate moves the digest (and the README's
       # copy). A mirrored registry path keeps the digest valid, since a pull-through cache
       # serves the same manifest.
-      image: "bitnami/kubectl:latest@sha256:ae71f848f057a71029d092e98548cabf7cd17b11da0adad0a8f4145a9c87c830"
+      image: "bitnami/kubectl:latest@sha256:2e3118eead7cc4090a4a682f39b6532e8788955b3560e24694255d5bf6760e07"
 
     ## Search Attributes Job
     # @schema additionalProperties: false
@@ -1273,7 +1271,7 @@ frontend:
   annotations: {}
 
   ## @param frontend.image Frontend image
-  image: docker.io/llamaindex/llamacloud-frontend:0.13.0
+  image: docker.io/llamaindex/llamacloud-frontend:0.14.0
 
   ## @param frontend.imagePullPolicy Frontend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1417,7 +1415,7 @@ backend:
   annotations: {}
 
   ## @param backend.image Backend image
-  image: docker.io/llamaindex/llamacloud-backend:0.13.0
+  image: docker.io/llamaindex/llamacloud-backend:0.14.0
 
   ## @param backend.imagePullPolicy Backend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1485,10 +1483,87 @@ backend:
   ## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-volume-storage/
   volumes: []
 
-## @section JobsService Configuration
-## @param jobsService Ignored. The jobs service Deployment was removed in 0.12.0; the key is kept so existing values files still validate.
-# @schema type: object; additionalProperties: true
-jobsService: {}
+## @section LlamaParseModels Configuration
+# @schema additionalProperties: false
+llamaParseModels:
+  ## @param llamaParseModels.horizontalPodAutoscalerSpec HorizontalPodAutoScaler configuration
+  ## Ref: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/
+  horizontalPodAutoscalerSpec: {}
+
+  ## @param llamaParseModels.replicas [nullable] Fixed replica count for the Deployment. Leave null to use the Kubernetes default (1) or when horizontalPodAutoscalerSpec is set.
+  # @schema type: [integer, "null"];minimum: 0
+  replicas: null
+
+  ## @param llamaParseModels.terminationGracePeriodSeconds Pod termination grace period in seconds. Allows the server to finish its 40-second drain and close native predictors.
+  # @schema minimum: 0
+  terminationGracePeriodSeconds: 60
+
+  ## @param llamaParseModels.command Override the container command (entrypoint)
+  command: []
+
+  ## @param llamaParseModels.annotations Annotations added to the LlamaParseModels Deployment.
+  annotations: {}
+
+  ## @param llamaParseModels.image All-in-one model server image. Leave empty to use docker.io/llamaindex/llamacloud-ocr-all-in-one:<chart appVersion>, with a -cpu tag suffix when config.parseModels.gpu is false.
+  image: ""
+
+  ## @param llamaParseModels.imagePullPolicy LlamaParseModels image pull policy
+  # @schema enum: ["", Always, IfNotPresent, Never]
+  imagePullPolicy: IfNotPresent
+
+  ## @param llamaParseModels.securityContext Security context for the container
+  securityContext: {}
+
+  ## @param llamaParseModels.serviceAccountAnnotations Annotations to add to the service account
+  serviceAccountAnnotations: {}
+
+  ## @param llamaParseModels.nodeSelector Node labels for pod assignment
+  ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
+  nodeSelector: {}
+
+  ## @param llamaParseModels.tolerations Taints to tolerate on node assignment:
+  ## Ref: https://kubernetes.io/docs/concepts/configuration/taint-and-toleration/
+  tolerations: []
+
+  ## @param llamaParseModels.affinity Pod scheduling constraints
+  ## Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#affinity-and-anti-affinity
+  affinity: {}
+
+  ## @param llamaParseModels.topologySpreadConstraints Topology Spread Constraints for LlamaParseModels pods
+  topologySpreadConstraints: []
+
+  ## @param llamaParseModels.podAnnotations Annotations to add to the resulting Pods of the Deployment.
+  podAnnotations: {}
+
+  ## @param llamaParseModels.podSecurityContext Security context for the pod
+  podSecurityContext: {}
+
+  ## @param llamaParseModels.resources Set container requests and limits for different resources like CPU or memory (essential for production workloads)
+  ## Ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+  resources: {}
+
+  ## @param llamaParseModels.gpuResourceName Kubernetes GPU resource name used when config.parseModels.gpu is true
+  gpuResourceName: nvidia.com/gpu
+
+  ## @param llamaParseModels.gpuCount Number of GPUs requested when config.parseModels.gpu is true
+  # @schema minimum: 1
+  gpuCount: 1
+
+  ## @param llamaParseModels.extraEnvVariables Extra environment variables to add to LlamaParseModels pods
+  ## Example:
+  ## extraEnvVariables:
+  ##   - name: FOO
+  ##     value: BAR
+  ##
+  extraEnvVariables: []
+
+  ## @param llamaParseModels.volumeMounts List of volumeMounts that can be mounted by containers belonging to the pod
+  ## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-volume-storage/
+  volumeMounts: []
+
+  ## @param llamaParseModels.volumes List of volumes that can be mounted by containers belonging to the pod
+  ## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-volume-storage/
+  volumes: []
 
 ## @section LlamaParseOcr Configuration
 # @schema additionalProperties: false
@@ -1512,7 +1587,7 @@ llamaParseOcr:
   annotations: {}
 
   ## @param llamaParseOcr.image LlamaParseOcr image
-  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.13.0
+  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.0
 
   ## @param llamaParseOcr.imagePullPolicy LlamaParseOcr image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1730,176 +1805,6 @@ llamaParseFormFieldDetectionApi:
   ## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-volume-storage/
   volumes: []
 
-## @section LlamaParse Layout Detection API V3 Configuration (BYOC)
-# @schema additionalProperties: false
-## Deprecated: use llamaParseLayoutDetectionApi. This alias remains supported for compatibility.
-llamaParseLayoutDetectionApiV3:
-  ## @param llamaParseLayoutDetectionApiV3.horizontalPodAutoscalerSpec Deprecated compatibility alias; use llamaParseLayoutDetectionApi.horizontalPodAutoscalerSpec
-  ## Ref: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/
-  horizontalPodAutoscalerSpec: {}
-
-  ## @param llamaParseLayoutDetectionApiV3.replicas [nullable] Fixed replica count for the Deployment. Leave null to use the Kubernetes default (1) or when horizontalPodAutoscalerSpec is set.
-  # @schema type: [integer, "null"];minimum: 0
-  replicas: null
-
-  ## @param llamaParseLayoutDetectionApiV3.terminationGracePeriodSeconds Pod termination grace period in seconds. Allows the server to finish its 40-second drain and close native predictors.
-  # @schema minimum: 0
-  terminationGracePeriodSeconds: 60
-
-  ## @param llamaParseLayoutDetectionApiV3.command Override the container command (entrypoint)
-  command: []
-
-  ## @param llamaParseLayoutDetectionApiV3.annotations Annotations added to the LlamaParseLayoutDetectionApiV3 Deployment.
-  annotations: {}
-
-  ## @param llamaParseLayoutDetectionApiV3.image LlamaParseLayoutDetectionApiV3 image (layout detection + figure classifier)
-  ## Leave empty to use default: docker.io/llamaindex/llamacloud-layout-detection-api-v3:<chart-version>
-  image: ""
-
-  ## @param llamaParseLayoutDetectionApiV3.imagePullPolicy LlamaParseLayoutDetectionApiV3 image pull policy
-  # @schema enum: ["", Always, IfNotPresent, Never]
-  imagePullPolicy: IfNotPresent
-
-  ## @param llamaParseLayoutDetectionApiV3.securityContext Security context for the container
-  securityContext: {}
-
-  ## @param llamaParseLayoutDetectionApiV3.serviceAccountAnnotations Annotations to add to the service account
-  serviceAccountAnnotations: {}
-
-  ## @param llamaParseLayoutDetectionApiV3.nodeSelector Node labels for pod assignment
-  ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
-  nodeSelector: {}
-
-  ## @param llamaParseLayoutDetectionApiV3.tolerations Taints to tolerate on node assignment:
-  ## Ref: https://kubernetes.io/docs/concepts/configuration/taint-and-toleration/
-  tolerations: []
-
-  ## @param llamaParseLayoutDetectionApiV3.affinity Pod scheduling constraints
-  ## Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#affinity-and-anti-affinity
-  affinity: {}
-
-  ## @param llamaParseLayoutDetectionApiV3.topologySpreadConstraints Topology Spread Constraints for LlamaParseLayoutDetectionApiV3 pods
-  topologySpreadConstraints: []
-
-  ## @param llamaParseLayoutDetectionApiV3.podAnnotations Annotations to add to the resulting Pods of the Deployment.
-  podAnnotations: {}
-
-  ## @param llamaParseLayoutDetectionApiV3.podSecurityContext Annotations to add to the resulting Pods of the Deployment.
-  podSecurityContext: {}
-
-  ## @param llamaParseLayoutDetectionApiV3.resources Set container requests and limits for different resources like CPU or memory (essential for production workloads)
-  ## Ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-  resources: {}
-
-  ## @param llamaParseLayoutDetectionApiV3.gpuResourceName Kubernetes GPU resource name used when config.parseLayoutDetectionV3.gpu is true
-  gpuResourceName: nvidia.com/gpu
-
-  ## @param llamaParseLayoutDetectionApiV3.gpuCount Number of GPUs requested when config.parseLayoutDetectionV3.gpu is true
-  # @schema minimum: 1
-  gpuCount: 1
-
-  ## @param llamaParseLayoutDetectionApiV3.extraEnvVariables Extra environment variables to add to LlamaParseLayoutDetectionApiV3 pods
-  ## Example:
-  ## extraEnvVars:
-  ##   - name: FOO
-  ##     value: BAR
-  ##
-  extraEnvVariables: []
-
-  ## @param llamaParseLayoutDetectionApiV3.volumeMounts List of volumeMounts that can be mounted by containers belonging to the pod
-  ## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-volume-storage/
-  volumeMounts: []
-
-  ## @param llamaParseLayoutDetectionApiV3.volumes List of volumes that can be mounted by containers belonging to the pod
-  ## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-volume-storage/
-  volumes: []
-
-## @section Usage Configuration
-# @schema additionalProperties: false
-usage:
-  ## @param usage.horizontalPodAutoscalerSpec HorizontalPodAutoScaler configuration
-  ## Ref: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/
-  horizontalPodAutoscalerSpec: {}
-
-  ## @param usage.replicas [nullable] Fixed replica count for the Deployment. Leave null to use the Kubernetes default (1) or when horizontalPodAutoscalerSpec is set.
-  # @schema type: [integer, "null"];minimum: 0
-  replicas: null
-
-  ## @param usage.command Override the container command (entrypoint)
-  command: []
-
-  ## @param usage.annotations Annotations added to the LlamaParseLayoutDetectionApi Deployment.
-  annotations: {}
-
-  ## @param usage.image LlamaParseLayoutDetectionApi image
-  image: docker.io/llamaindex/llamacloud-backend:0.13.0
-
-  ## @param usage.imagePullPolicy LlamaParseLayoutDetectionApi image pull policy
-  # @schema enum: ["", Always, IfNotPresent, Never]
-  imagePullPolicy: IfNotPresent
-
-  ## @param usage.securityContext Security context for the container
-  securityContext: {}
-
-  ## @param usage.serviceAccountAnnotations Annotations to add to the service account
-  serviceAccountAnnotations: {}
-
-  ## @param usage.nodeSelector Node labels for pod assignment
-  ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/
-  nodeSelector: {}
-
-  ## @param usage.tolerations Taints to tolerate on node assignment:
-  ## Ref: https://kubernetes.io/docs/concepts/configuration/taint-and-toleration/
-  tolerations: []
-
-  ## @param usage.affinity Pod scheduling constraints
-  ## Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#affinity-and-anti-affinity
-  affinity: {}
-
-  ## @param usage.topologySpreadConstraints Topology Spread Constraints for usage pods
-  topologySpreadConstraints: []
-
-  ## @param usage.podAnnotations Annotations to add to the resulting Pods of the Deployment.
-  podAnnotations: {}
-
-  ## @param usage.podSecurityContext Annotations to add to the resulting Pods of the Deployment.
-  podSecurityContext: {}
-
-  ## @param usage.resources Set container requests and limits for different resources like CPU or memory (essential for production workloads)
-  ## Ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-  resources: {}
-
-  # @schema additionalProperties: false
-  startupProbe:
-    ## @param usage.startupProbe.initialDelaySeconds Seconds after container start before the first startup check
-    # @schema minimum: 0
-    initialDelaySeconds: 15
-    ## @param usage.startupProbe.periodSeconds Seconds between startup checks. The chart sets failureThreshold so the pod gets 480s to start.
-    # @schema minimum: 1
-    periodSeconds: 15
-
-  # @schema additionalProperties: false
-  readinessProbe:
-    ## @param usage.readinessProbe.initialDelaySeconds Seconds after container start before the first readiness check
-    # @schema minimum: 0
-    initialDelaySeconds: 15
-
-  ## @param usage.extraEnvVariables Extra environment variables to add to LlamaParseLayoutDetectionApi pods
-  ## Example:
-  ## extraEnvVars:
-  ##   - name: FOO
-  ##     value: BAR
-  ##
-  extraEnvVariables: []
-
-  ## @param usage.volumeMounts List of volumeMounts that can be mounted by containers belonging to the pod
-  ## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-volume-storage/
-  volumeMounts: []
-
-  ## @param usage.volumes List of volumes that can be mounted by containers belonging to the pod
-  ## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-volume-storage/
-  volumes: []
-
 ## @section Temporal Workloads Configuration
 ## Temporal workloads configuration only used when Temporal is enabled
 # @schema additionalProperties: false
@@ -1934,7 +1839,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParse.image temporal llamaparse image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.13.0
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.0
 
     ## @param temporalWorkloads.llamaParse.imagePullPolicy temporal llamaparse image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -2014,7 +1919,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParseQuarantine.image temporal llamaparse quarantine image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.13.0
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.0
 
     ## @param temporalWorkloads.llamaParseQuarantine.imagePullPolicy temporal llamaparse quarantine image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -2084,7 +1989,7 @@ temporalWorkloads:
       annotations: {}
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.image Frontend image
-      image: docker.io/llamaindex/llamacloud-backend:0.13.0
+      image: docker.io/llamaindex/llamacloud-backend:0.14.0
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.imagePullPolicy Frontend image pull policy
       # @schema enum: ["", Always, IfNotPresent, Never]

@@ -63,24 +63,68 @@ tests:
         path: .spec.maxReplicas
         value: 5
 
-- it: usage HPA renders as llamacloud-telemetry
-  set:
-    usage:
-      horizontalPodAutoscalerSpec:
-        minReplicas: 1
-        maxReplicas: 10
-  template: ../templates/llamacloud/hpa.yaml
-  asserts:
-    - hasDocuments:
-        count: 1
-    - equal:
-        path: .metadata.name
-        value: llamacloud-telemetry
-
 - it: ignores retired llamaParse HPA configuration
   templates:
     - ../templates/llamacloud/hpa.yaml
     - ../templates/llamacloud/pdb.yaml
+  asserts:
+    - hasDocuments:
+        count: 0
+
+- it: llamaParseModels HPA and PDB render as llamacloud-parse-models and suppress OCR and Layout HPAs when parseModels.allInOne is enabled
+  set:
+    config:
+      parseModels:
+        allInOne: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: true
+    llamaParseModels:
+      horizontalPodAutoscalerSpec:
+        minReplicas: 1
+        maxReplicas: 6
+    llamaParseOcr:
+      horizontalPodAutoscalerSpec:
+        minReplicas: 1
+        maxReplicas: 8
+    llamaParseLayoutDetectionApi:
+      horizontalPodAutoscalerSpec:
+        minReplicas: 1
+        maxReplicas: 3
+  templates:
+    - ../templates/llamacloud/hpa.yaml
+    - ../templates/llamacloud/pdb.yaml
+  asserts:
+    - hasDocuments:
+        count: 1
+      template: ../templates/llamacloud/hpa.yaml
+    - equal:
+        path: .metadata.name
+        value: llamacloud-parse-models
+      template: ../templates/llamacloud/hpa.yaml
+    - equal:
+        path: .spec.scaleTargetRef.name
+        value: llamacloud-parse-models
+      template: ../templates/llamacloud/hpa.yaml
+    - hasDocuments:
+        count: 1
+      template: ../templates/llamacloud/pdb.yaml
+    - equal:
+        path: .metadata.name
+        value: llamacloud-parse-models
+      template: ../templates/llamacloud/pdb.yaml
+
+- it: llamaParseModels HPA does NOT render when parseModels.allInOne is disabled even if spec is set
+  set:
+    config:
+      parseModels:
+        allInOne: false
+    llamaParseModels:
+      horizontalPodAutoscalerSpec:
+        minReplicas: 1
+        maxReplicas: 6
+  template: ../templates/llamacloud/hpa.yaml
   asserts:
     - hasDocuments:
         count: 0
@@ -170,7 +214,7 @@ tests:
       horizontalPodAutoscalerSpec:
         minReplicas: 2
         maxReplicas: 10
-    usage:
+    frontend:
       horizontalPodAutoscalerSpec:
         minReplicas: 1
         maxReplicas: 5
@@ -181,7 +225,7 @@ tests:
 
 - it: corresponding PDB is created for each component with an HPA spec
   set:
-    usage:
+    frontend:
       horizontalPodAutoscalerSpec:
         minReplicas: 1
         maxReplicas: 5
@@ -193,14 +237,14 @@ tests:
         of: PodDisruptionBudget
     - equal:
         path: .metadata.name
-        value: llamacloud-telemetry
+        value: llamacloud-web
     - equal:
         path: .spec.maxUnavailable
         value: 1
 
 - it: PDB lets a drain evict a pod that is not Ready (AlwaysAllow)
   set:
-    usage:
+    frontend:
       horizontalPodAutoscalerSpec:
         minReplicas: 1
         maxReplicas: 5
@@ -214,7 +258,7 @@ tests:
 
 - it: PDB selector labels match the component it protects
   set:
-    usage:
+    frontend:
       horizontalPodAutoscalerSpec:
         minReplicas: 1
         maxReplicas: 5
@@ -222,7 +266,7 @@ tests:
   asserts:
     - equal:
         path: .spec.selector.matchLabels["app.kubernetes.io/name"]
-        value: llamacloud-telemetry
+        value: llamacloud-web
 
 - it: setting spec to null explicitly prevents HPA/PDB from rendering
   set:
@@ -262,7 +306,7 @@ tests:
 
 - it: HPA auto-injects scaleTargetRef with the correct component name for non-backend components
   set:
-    usage:
+    frontend:
       horizontalPodAutoscalerSpec:
         minReplicas: 1
         maxReplicas: 5
@@ -270,7 +314,7 @@ tests:
   asserts:
     - equal:
         path: .spec.scaleTargetRef.name
-        value: llamacloud-telemetry
+        value: llamacloud-web
 
 - it: user-provided scaleTargetRef is preserved and NOT overridden by auto-injection
   set:

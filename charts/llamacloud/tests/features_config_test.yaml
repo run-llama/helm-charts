@@ -26,6 +26,13 @@ tests:
         path: .metadata.name
         value: feature-config
 
+- it: PARSE_CALLER_S3_ALLOWLIST_ENFORCED is off, so self-hosted keeps the platform-bucket denylist only
+  template: ../templates/llamacloud/configmaps/features.yaml
+  asserts:
+    - equal:
+        path: .data.PARSE_CALLER_S3_ALLOWLIST_ENFORCED
+        value: "false"
+
 - it: IS_AGENT_DEPLOYMENTS_ENABLED is false by default (no deploy, no controlPlaneUrl, enabled=null)
   template: ../templates/llamacloud/configmaps/features.yaml
   asserts:

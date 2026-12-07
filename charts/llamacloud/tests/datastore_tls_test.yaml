@@ -74,7 +74,7 @@ tests:
         count: 0
 
 # ---------------------------------------------------------------- PostgreSQL
-- it: sslMode reaches the backend, the Python worker and usage
+- it: sslMode reaches the backend and the Python worker
   set:
     postgresql.sslMode: require
   template: ../templates/llamacloud/deployment.yaml
@@ -95,14 +95,6 @@ tests:
       documentSelector:
         path: metadata.name
         value: temporal-jobs-worker
-    - contains:
-        path: spec.template.spec.containers[0].env
-        content:
-          name: DATABASE_SSL_MODE
-          value: require
-      documentSelector:
-        path: metadata.name
-        value: llamacloud-telemetry
     - notExists:
         path: spec.template.spec.containers[0].env[?(@.name == "DATABASE_SSL_MODE")]
       documentSelector:
@@ -147,7 +139,7 @@ tests:
   template: ../templates/llamacloud/deployment.yaml
   documentSelector:
     path: metadata.name
-    value: llamacloud-telemetry
+    value: llamacloud
   asserts:
     - contains:
         path: spec.template.spec.volumes
@@ -283,7 +275,7 @@ tests:
           value: /etc/llamacloud/tls/redis/ca.crt
       documentSelector:
         path: metadata.name
-        value: llamacloud-telemetry
+        value: llamacloud
     - contains:
         path: spec.template.spec.containers[0].env
         content:

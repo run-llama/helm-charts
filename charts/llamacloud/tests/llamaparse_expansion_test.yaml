@@ -234,7 +234,7 @@ tests:
 
 - it: temporalWorkloads.llamaParse inherits layout size from urls-config without a container override
   set:
-    config.parseLayoutDetectionV3.enabled: true
+    config.parseLayoutDetection.enabled: true
   template: ../templates/llamacloud/deployment.yaml
   documentSelector:
     path: metadata.name
@@ -250,7 +250,7 @@ tests:
 
 - it: temporalWorkloads.llamaParse accepts explicit layout size 640 while retaining urls-config
   set:
-    config.parseLayoutDetectionV3.enabled: true
+    config.parseLayoutDetection.enabled: true
     temporalWorkloads.llamaParse.extraEnvVariables:
       - name: LAYOUT_IMAGE_SIZE
         value: "640"

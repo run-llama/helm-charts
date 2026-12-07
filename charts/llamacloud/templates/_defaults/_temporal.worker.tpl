@@ -109,9 +109,7 @@ Parameters:
 {{- include "llamacloud.parseWorkflow.env" .root }}
 {{- include "llamacloud.managedInference.env" (dict "root" .root) }}
 {{- include "llamacloud.tls.env" (dict "root" .root "postgresql" true "redisPython" true "temporal" true) }}
-{{- if (.component).extraEnvVariables }}
-{{ toYaml (.component).extraEnvVariables }}
-{{- end }}
+{{ include "llamacloud.parseWorkflow.extraEnv" . }}
 {{- end }}
 
 {{/*

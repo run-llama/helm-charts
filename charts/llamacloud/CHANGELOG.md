@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## [0.14.0] - 2026-12-07
+
+### Breaking Changes
+- **[Breaking]** Removed deprecated chart compatibility aliases and retired no-op keys: `config.parseLayoutDetectionV3`, `llamaParseLayoutDetectionApiV3`, `config.parse.concurrency.layoutExtractionV2Concurrency`, `config.parse.concurrency.layoutExtractionV3Concurrency`, `jobsService`, `config.extraction.multimodalModel`, and the retired Bedrock keys (`config.llms.awsBedrock.sonnet3_7ModelVersionName`, `sonnet4_0ModelVersionName`, `haiku3_5ModelVersionName`). Use `config.parseLayoutDetection`, `llamaParseLayoutDetectionApi`, and `config.parse.concurrency.layoutExtractionConcurrency` instead (Deployment and Service name is `llamacloud-layout`), and delete the removed keys from your values file before upgrading.
+- **[Breaking]** Removed the standalone usage service (`llamacloud-telemetry`) and its Service, ServiceAccount, autoscaler, PodDisruptionBudget, and ServiceMonitor. Remove the top-level `usage` block from your values file before upgrading (the chart schema now rejects it), along with any external autoscalers, monitors, scripts, or IAM permissions targeting `llamacloud-telemetry`. For a zero-downtime upgrade from `0.12.0` or `0.13.0`, first add `- {name: USAGE_CLIENT_MODE, value: "direct"}` to `backend.extraEnvVariables` and each worker's `extraEnvVariables` under `temporalWorkloads.workers`, wait for those pods to roll, then upgrade to `0.14.0` (after which `USAGE_CLIENT_MODE` can be removed).
+
+### Platform
+- **[Security]** Security updates
+- **[Feature]** `config.parseModels.allInOne: true` (off by default) consolidates enabled OCR and layout serving into a single `llamacloud-parse-models` Deployment instead of separate OCR and layout Deployments (form-field detection stays separate). Requires at least one of `config.parseOcr.enabled` or `config.parseLayoutDetection.enabled`. Configure GPU acceleration with `config.parseModels.gpu` and workload settings under `llamaParseModels`.
+- **[Feature]** GitHub can be enabled as a Files connector by adding `github:api_key` to `config.connectors.enabledAuthTypes` (off by default).
+- **[Improvement]** The optional Bifrost gateway moves from `v2.4.0` to `v2.8.0`. No values change is needed. See the [upgrade notes](./docs/bifrost/README.md#upgrading-to-bifrost-v28).
+- **[Fix]** Upgrades preserve the existing OIDC session key (`SESSION_SECRET_KEY` in `oidc-secret`) instead of generating a new one, so users stay signed in across `helm upgrade`.
+- **[Fix]** Raised the OCR container startup probe window from 85s to 480s so cold GPU nodes can finish loading models without restarting.
+- **[Deprecation]** `GET /api/v1/projects` is deprecated and returns HTTP 400 when accessible projects exceed the default limit of 5,000. Use paginated `GET /api/v2/projects` instead.
+
+### Parse
+- **[Feature]** Per-project and optional shared Parse page concurrency limits under `config.parse.pageSemaphore` (applies when `config.parse.multiActivityWorkflowEnabled` is `true`). `config.parse.ocriaCapacityRetryBudgetMs` sets the retry wait budget in milliseconds when OCRia endpoints are at capacity (`0` disables capacity retries).
+- **[Feature]** `config.parse.ocrLanguageDetectionEnabled: true` (off by default) detects each page's script and selects the matching OCR language model when OCR is enabled and no OCR language is specified.
+
+### Extract
+- **[Improvement]** `latest`, `2`, and `2.6` now select `2.6.6` (`2026-12-01`, Turbo unchanged), which uses updated default models when configured under `config.llms.providerConfigs` and falls back to existing `2.6.5` models otherwise. Pin the previous version to keep its output.
+
 ## [0.13.0] - 2026-11-24
 
 ### Breaking Changes

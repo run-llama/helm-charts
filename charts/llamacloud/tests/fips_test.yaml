@@ -87,34 +87,6 @@ tests:
         path: metadata.name
         value: llamacloud-layout
 
-- it: sets GODEBUG=fips140=on on the deprecated layout V3 alias when fips.enabled
-  set:
-    <<: *stores
-    fips:
-      enabled: true
-    config:
-      frontend:
-        enabled: false
-      parseLayoutDetectionV3:
-        enabled: true
-        gpu: true
-  template: ../templates/llamacloud/deployment.yaml
-  documentSelector:
-    path: metadata.name
-    value: llamacloud-layout-v3
-  asserts:
-    - contains:
-        path: spec.template.spec.containers[0].env
-        content:
-          name: GODEBUG
-          value: fips140=on
-        count: 1
-    - contains:
-        path: spec.template.spec.containers[0].env
-        content:
-          name: LAYOUT_DEVICE
-          value: cuda
-
 - it: keeps OCR extraEnvVariables alongside GODEBUG
   set:
     <<: *stores

@@ -190,6 +190,9 @@
                                 "cookiePassword": {
                                     "type": "string"
                                 },
+                                "e2eLoginToken": {
+                                    "type": "string"
+                                },
                                 "enabled": {
                                     "type": "boolean"
                                 },
@@ -337,9 +340,6 @@
                         "maxPages": {
                             "type": "integer"
                         },
-                        "multimodalModel": {
-                            "type": "string"
-                        },
                         "schemaGenerationModel": {
                             "type": "string"
                         }
@@ -485,9 +485,6 @@
                                 "accessKeyId": {
                                     "type": "string"
                                 },
-                                "haiku3_5ModelVersionName": {
-                                    "type": "string"
-                                },
                                 "haiku4_5ModelVersionName": {
                                     "type": "string"
                                 },
@@ -501,12 +498,6 @@
                                     "type": "string"
                                 },
                                 "sonnet3_5ModelVersionName": {
-                                    "type": "string"
-                                },
-                                "sonnet3_7ModelVersionName": {
-                                    "type": "string"
-                                },
-                                "sonnet4_0ModelVersionName": {
                                     "type": "string"
                                 },
                                 "sonnet4_5ModelVersionName": {
@@ -694,12 +685,6 @@
                                 "layoutExtractionConcurrency": {
                                     "type": "string"
                                 },
-                                "layoutExtractionV2Concurrency": {
-                                    "type": "string"
-                                },
-                                "layoutExtractionV3Concurrency": {
-                                    "type": "string"
-                                },
                                 "layoutModeBlockParseConcurrency": {
                                     "type": "string"
                                 },
@@ -757,11 +742,63 @@
                         "multiActivityWorkflowEnabled": {
                             "type": "boolean"
                         },
+                        "ocrLanguageDetectionEnabled": {
+                            "type": "boolean"
+                        },
                         "ocriaCapacityRetryBudgetMs": {
                             "type": [
                                 "integer",
                                 "null"
                             ]
+                        },
+                        "pageSemaphore": {
+                            "type": "object",
+                            "patternProperties": {
+                                "^(cost_effective|agentic|agentic_plus)$": {
+                                    "type": "object",
+                                    "properties": {
+                                        "floor": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        },
+                                        "global_floor": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        },
+                                        "global_limit": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        },
+                                        "global_scale_up_pages_per_min": {
+                                            "type": "number",
+                                            "exclusiveMinimum": 0
+                                        },
+                                        "global_scale_up_ratio_per_min": {
+                                            "type": "number",
+                                            "minimum": 0
+                                        },
+                                        "limit": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        },
+                                        "measurement_window_seconds": {
+                                            "type": "number",
+                                            "minimum": 1
+                                        },
+                                        "scale_up_pages_per_min": {
+                                            "type": "number",
+                                            "exclusiveMinimum": 0
+                                        },
+                                        "target_utilization": {
+                                            "type": "number",
+                                            "exclusiveMaximum": 1,
+                                            "exclusiveMinimum": 0
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            },
+                            "additionalProperties": false
                         },
                         "preferedPremiumModel": {
                             "type": "string"
@@ -808,10 +845,10 @@
                     },
                     "additionalProperties": false
                 },
-                "parseLayoutDetectionV3": {
+                "parseModels": {
                     "type": "object",
                     "properties": {
-                        "enabled": {
+                        "allInOne": {
                             "type": "boolean"
                         },
                         "gpu": {
@@ -1235,10 +1272,6 @@
             },
             "additionalProperties": false
         },
-        "jobsService": {
-            "type": "object",
-            "additionalProperties": true
-        },
         "kube-prometheus-stack-subchart": {
             "type": "object",
             "properties": {
@@ -1464,7 +1497,7 @@
             },
             "additionalProperties": false
         },
-        "llamaParseLayoutDetectionApiV3": {
+        "llamaParseModels": {
             "type": "object",
             "properties": {
                 "affinity": {
@@ -2664,100 +2697,6 @@
                             }
                         }
                     }
-                }
-            },
-            "additionalProperties": false
-        },
-        "usage": {
-            "type": "object",
-            "properties": {
-                "affinity": {
-                    "type": "object"
-                },
-                "annotations": {
-                    "type": "object"
-                },
-                "command": {
-                    "type": "array"
-                },
-                "extraEnvVariables": {
-                    "type": "array"
-                },
-                "horizontalPodAutoscalerSpec": {
-                    "type": "object"
-                },
-                "image": {
-                    "type": "string"
-                },
-                "imagePullPolicy": {
-                    "type": "string",
-                    "enum": [
-                        "",
-                        "Always",
-                        "IfNotPresent",
-                        "Never"
-                    ]
-                },
-                "nodeSelector": {
-                    "type": "object"
-                },
-                "podAnnotations": {
-                    "type": "object"
-                },
-                "podSecurityContext": {
-                    "type": "object"
-                },
-                "readinessProbe": {
-                    "type": "object",
-                    "properties": {
-                        "initialDelaySeconds": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "additionalProperties": false
-                },
-                "replicas": {
-                    "type": [
-                        "integer",
-                        "null"
-                    ],
-                    "minimum": 0
-                },
-                "resources": {
-                    "type": "object"
-                },
-                "securityContext": {
-                    "type": "object"
-                },
-                "serviceAccountAnnotations": {
-                    "type": "object"
-                },
-                "startupProbe": {
-                    "type": "object",
-                    "properties": {
-                        "initialDelaySeconds": {
-                            "type": "integer",
-                            "minimum": 0
-                        },
-                        "periodSeconds": {
-                            "type": "integer",
-                            "minimum": 1
-                        }
-                    },
-                    "additionalProperties": false
-                },
-                "tolerations": {
-                    "type": "array"
-                },
-                "topologySpreadConstraints": {
-                    "type": "array"
-                },
-                "volumeMounts": {
-                    "type": "array"
-                },
-                "volumes": {
-                    "type": "array"
                 }
             },
             "additionalProperties": false

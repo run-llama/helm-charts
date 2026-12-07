@@ -84,14 +84,6 @@ tests:
     - contains:
         path: .spec.template.spec.containers[0].env
         content:
-          name: MANAGED_INFERENCE_GATEWAY_URL
-          value: https://us-east-1.inference.cloud.llamaindex.ai
-      documentSelector:
-        path: metadata.name
-        value: llamacloud-telemetry
-    - contains:
-        path: .spec.template.spec.containers[0].env
-        content:
           name: MANAGED_INFERENCE_GATEWAY_API_KEY
           valueFrom:
             secretKeyRef:
@@ -310,34 +302,6 @@ tests:
         path: metadata.name
         value: llamacloud-temporal-parse
 
-- it: routes layout to the gateway when only the deprecated V3 alias enables it
-  set:
-    config:
-      managedInference:
-        url: https://us-east-1.inference.cloud.llamaindex.ai
-        apiKey: igw_fixture-key
-      parseLayoutDetection:
-        enabled: false
-      parseLayoutDetectionV3:
-        enabled: true
-  asserts:
-    - equal:
-        path: .data.LAYOUT_EXTRACTION_V3_MODAL_ENDPOINT
-        value: https://us-east-1.inference.cloud.llamaindex.ai/layout/
-      template: ../templates/llamacloud/configmaps/urls.yaml
-    - contains:
-        path: .spec.template.spec.containers[0].env
-        content:
-          name: LAYOUT_EXTRACTION_V3_MODAL_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: managed-inference-secret
-              key: MANAGED_INFERENCE_GATEWAY_API_KEY
-      template: ../templates/llamacloud/deployment.yaml
-      documentSelector:
-        path: metadata.name
-        value: llamacloud-temporal-parse
-
 - it: sends form-field detection to the gateway with its key when the forms setting is on
   set:
     config:
@@ -419,14 +383,12 @@ tests:
         gpu: true
       parseLayoutDetection:
         enabled: true
-      parseLayoutDetectionV3:
-        enabled: true
       parseFormFieldDetection:
         enabled: true
   asserts:
     - notMatchRegex:
         path: .metadata.name
-        pattern: ^llamacloud-(ocr|layout|layout-v3|form-field-detection)$
+        pattern: ^llamacloud-(ocr|layout|form-field-detection)$
       template: ../templates/llamacloud/deployment.yaml
     - notMatchRegex:
         path: .metadata.name
@@ -496,7 +458,7 @@ tests:
       template: ../templates/llamacloud/deployment.yaml
       documentSelector:
         path: metadata.name
-        value: llamacloud-telemetry
+        value: llamacloud
 
 - it: fails the render when the URL is set without a key
   set:
@@ -614,12 +576,6 @@ tests:
       documentSelector:
         path: metadata.name
         value: llamacloud
-    - equal:
-        path: .spec.template.metadata.annotations["checksum/managed-inference"]
-        value: 9c84ab8cdc69358d9c0ba604a053ea1ae9fc984b7044b65d34ccfe2d599e0194
-      documentSelector:
-        path: metadata.name
-        value: llamacloud-telemetry
     - equal:
         path: .spec.template.metadata.annotations["checksum/managed-inference"]
         value: 9c84ab8cdc69358d9c0ba604a053ea1ae9fc984b7044b65d34ccfe2d599e0194

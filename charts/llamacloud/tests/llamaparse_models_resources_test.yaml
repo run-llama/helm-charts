@@ -1,0 +1,112 @@
+suite: llamaparse-models-resources-tests
+
+templates:
+- ../templates/llamacloud/service.yaml
+- ../templates/llamacloud/serviceaccount.yaml
+- ../templates/monitoring/servicemonitor-components.yaml
+
+release:
+  name: test-release
+  namespace: test-namespace
+
+capabilities:
+  majorVersion: 1
+  minorVersion: 31
+  apiVersions:
+    - monitoring.coreos.com/v1
+
+tests:
+- it: renders llamacloud-parse-models Service targeting port 8080 and ServiceAccount, and suppresses standalone OCR and Layout ones
+  set: &base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+      parseLayoutDetection:
+        enabled: true
+  asserts:
+    - containsDocument:
+        kind: Service
+        apiVersion: v1
+        name: llamacloud-parse-models
+        any: true
+      template: ../templates/llamacloud/service.yaml
+    - containsDocument:
+        kind: ServiceAccount
+        apiVersion: v1
+        name: llamacloud-parse-models
+        any: true
+      template: ../templates/llamacloud/serviceaccount.yaml
+    - not: true
+      containsDocument:
+        kind: Service
+        apiVersion: v1
+        name: llamacloud-ocr
+        any: true
+      template: ../templates/llamacloud/service.yaml
+    - not: true
+      containsDocument:
+        kind: Service
+        apiVersion: v1
+        name: llamacloud-layout
+        any: true
+      template: ../templates/llamacloud/service.yaml
+    - not: true
+      containsDocument:
+        kind: ServiceAccount
+        apiVersion: v1
+        name: llamacloud-ocr
+        any: true
+      template: ../templates/llamacloud/serviceaccount.yaml
+    - not: true
+      containsDocument:
+        kind: ServiceAccount
+        apiVersion: v1
+        name: llamacloud-layout
+        any: true
+      template: ../templates/llamacloud/serviceaccount.yaml
+
+- it: routes Service port 80 to container port 8080
+  set:
+    <<: *base
+  template: ../templates/llamacloud/service.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.ports[0].port
+        value: 80
+    - equal:
+        path: spec.ports[0].targetPort
+        value: 8080
+
+- it: renders ServiceMonitor for llamacloud-parse-models and suppresses OCR and Layout monitors
+  set:
+    <<: *base
+    monitoring:
+      serviceMonitors:
+        enabled: true
+  template: ../templates/monitoring/servicemonitor-components.yaml
+  asserts:
+    - containsDocument:
+        kind: ServiceMonitor
+        apiVersion: monitoring.coreos.com/v1
+        name: llamacloud-parse-models
+        any: true
+    - not: true
+      containsDocument:
+        kind: ServiceMonitor
+        apiVersion: monitoring.coreos.com/v1
+        name: llamacloud-ocr
+        any: true
+    - not: true
+      containsDocument:
+        kind: ServiceMonitor
+        apiVersion: monitoring.coreos.com/v1
+        name: llamacloud-layout
+        any: true

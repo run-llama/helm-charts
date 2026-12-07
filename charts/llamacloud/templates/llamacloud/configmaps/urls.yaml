@@ -1,8 +1,18 @@
+{{- $gateway := include "llamacloud.managedInference.url" . }}
+{{- $parseModelsAllInOne := ((($.Values.config).parseModels).allInOne | default false) }}
+{{- $ocrEnabled := ((($.Values.config).parseOcr).enabled | default false) }}
+{{- $layoutEnabled := (((.Values.config).parseLayoutDetection).enabled | default false) }}
+{{- $parseModelsComponent := dict }}
+{{- if and $parseModelsAllInOne (not $gateway) }}
+{{-   $parseModelsComponent = include "llamacloud.component.llamaParseModels" $ | fromYaml }}
+{{- end }}
 {{- $layoutComponent := dict }}
-{{- if (((.Values.config).parseLayoutDetectionV3).enabled) }}
-{{- $layoutComponent = include "llamacloud.component.llamaParseLayoutDetectionApiV3" $ | fromYaml }}
-{{- else if (((.Values.config).parseLayoutDetection).enabled) }}
-{{- $layoutComponent = include "llamacloud.component.llamaParseLayoutDetectionApi" $ | fromYaml }}
+{{- if $layoutEnabled }}
+{{-   if and $parseModelsAllInOne (not $gateway) }}
+{{-     $layoutComponent = $parseModelsComponent }}
+{{-   else }}
+{{-     $layoutComponent = include "llamacloud.component.llamaParseLayoutDetectionApi" $ | fromYaml }}
+{{-   end }}
 {{- end }}
 apiVersion: v1
 kind: ConfigMap
@@ -12,7 +22,6 @@ metadata:
   labels: {{ include "llamacloud.labels" (dict "root" $) | indent 4 }}
   annotations: {{ include "llamacloud.annotations" (dict "root" $) | indent 4 }}
 data:
-  TRACKING_SERVICE_URL: {{ printf "http://%s:%d" (include "llamacloud.component.usage" $ | fromYaml).name ( "80" | int) | quote }}
   # BACKEND_URL is the in-cluster backend Service URL. It is consumed only by
   # server-side code (SSR outbound fetches and the /api /deployments proxy
   # route handlers). Browser-destined URLs read PUBLIC_BACKEND_URL instead.
@@ -37,13 +46,13 @@ data:
   {{- end }}
   {{- /* Each gateway route's bearer is the gateway key, set in the parse worker env under
          the same setting by llamacloud.managedInference.parseTokenNames. */}}
-  {{- $gateway := include "llamacloud.managedInference.url" . }}
-  {{- if (((.Values.config).parseOcr).enabled) }}
+  {{- if $ocrEnabled }}
   {{- if $gateway }}
   OCR_SERVICE_ENDPOINT: {{ printf "%s/ocr" $gateway | quote }}
   NON_GRANULAR_OCR_SERVICE_ENDPOINT_V2: {{ printf "%s/ocr/non-granular" $gateway | quote }}
   {{- else }}
-  OCR_SERVER_URL: {{ printf "http://%s:%d/ocr" (include "llamacloud.component.llamaParseOcr" $ | fromYaml).name ( "80" | int) | quote }}
+  {{- $ocrServiceName := ternary $parseModelsComponent.name (include "llamacloud.component.llamaParseOcr" $ | fromYaml).name $parseModelsAllInOne }}
+  OCR_SERVER_URL: {{ printf "http://%s:%d/ocr" $ocrServiceName ( "80" | int) | quote }}
   {{- end }}
   {{- end }}
   {{- if (((.Values.config).parseFormFieldDetection).enabled) }}
@@ -57,7 +66,7 @@ data:
          parse component's extraEnvVariables, which outranks this ConfigMap. */}}
   FORM_BBOX_ATTRIBUTION: "model_overlay"
   {{- end }}
-  {{- if $layoutComponent.name }}
+  {{- if $layoutEnabled }}
   {{- if $gateway }}
   {{- /* The gateway serves predict at /layout/, trailing slash included, and batch at
          /layout/batch, which the worker derives from this value. */}}

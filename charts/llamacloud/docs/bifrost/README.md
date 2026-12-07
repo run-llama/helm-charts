@@ -26,7 +26,7 @@ bifrost-subchart:
   # Image tag is pre-pinned in the chart defaults to a stable Bifrost release.
   # Override only when you want to track a different Bifrost version.
   image:
-    tag: "v2.4.0"
+    tag: "v2.8.0"
 ```
 
 That renders a runnable Bifrost with no providers configured. The sections below add the real configuration you'll need.
@@ -39,6 +39,14 @@ under `bifrost-subchart.bifrost.providers.<provider>` in your Helm values.
 
 The new chart rejects legacy `<provider>_key_config.deployments` fields. Move those
 maps to key-level `aliases`, as described in the [v1.5 migration guide](https://docs.getbifrost.ai/migration-guides/v1.5.0#breaking-change-10-provider-deployments-removed-migrate-to-aliases).
+
+## Upgrading to Bifrost v2.8
+
+Chart `0.14.0` moves Bifrost from `v2.4.0` to `v2.8.0`. It needs no values change.
+
+- On startup, Bifrost's database migrations add tables, nullable columns and indexes. They don't rewrite existing rows.
+- One migration widens a column on the `relay_logs` table. On a large log table, it can hold a lock for a while on the first pod that starts.
+- Bifrost downloads plugins from a URL only when the host is listed in `BIFROST_PLUGIN_URL_ALLOWLIST`. The chart loads no plugins from a URL. If you added one, set that variable under `bifrost-subchart.env` before upgrading.
 
 ## Upgrading to Bifrost v2.4
 

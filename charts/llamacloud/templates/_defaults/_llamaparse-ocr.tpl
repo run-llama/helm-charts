@@ -90,14 +90,9 @@ failureThreshold: 5
 Parse OCR Startup Probe.
 */}}
 {{ define "llamacloud.component.llamaParseOcr.startupProbe" }}
-httpGet:
-  path: /health_check
-  port: http
-initialDelaySeconds: 10
-periodSeconds: 15
-successThreshold: 1
-timeoutSeconds: 5
-failureThreshold: 5
+{{- /* 480s, like the backend: on a GPU node that has just joined, the first OCR start
+       loads its models for more than the 85s the previous probe allowed (opg, 2026-12-02). */}}
+{{- include "llamacloud.httpStartupProbe" (dict "path" "/health_check" "initialDelaySeconds" 10 "periodSeconds" 15) }}
 {{- end }}
 
 {{/*

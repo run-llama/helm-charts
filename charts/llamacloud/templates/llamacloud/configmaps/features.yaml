@@ -10,6 +10,11 @@ metadata:
 data:
   ## Read by backend FeatureFlagSettings (gates the agent deployment API)
   IS_AGENT_DEPLOYMENTS_ENABLED: {{ $llamaAgentsEnabled | quote }}
+  ## Read by backend ParseCallerS3Settings. The hosted product only accepts Parse
+  ## v1 caller S3 locations for allowlisted (bucket, organization) pairs; a
+  ## self-hosted deployment keeps the platform-bucket denylist only. Override
+  ## with extraEnvVariables to enforce an allowlist here too.
+  PARSE_CALLER_S3_ALLOWLIST_ENFORCED: "false"
   {{- with (((.Values.config).defaultIndex).destination) }}
   DEFAULT_DIRECTORY_INDEX_DESTINATION: {{ . | quote }}
   {{- end }}

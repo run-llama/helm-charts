@@ -42,24 +42,6 @@ tests:
         path: metadata.name
         value: temporal-jobs-worker
 
-    - equal:
-        path: .spec.template.metadata.annotations["checksum/credit-rate-overrides"]
-        value: 57ba41f78fc583f83848b0a262c3dba6ab509fe878f0bd1913fe3bd47e7d1f8c
-      documentSelector:
-        path: metadata.name
-        value: llamacloud-telemetry
-    - contains:
-        path: .spec.template.spec.containers[0].env
-        content:
-          name: USAGE_CREDIT_RATE_OVERRIDES
-          valueFrom:
-            configMapKeyRef:
-              name: common-config
-              key: USAGE_CREDIT_RATE_OVERRIDES
-      documentSelector:
-        path: metadata.name
-        value: llamacloud-telemetry
-
 - it: adds no credit rate checksum without overrides
   template: ../templates/llamacloud/deployment.yaml
   documentSelector:

@@ -93,15 +93,22 @@ Parameters:
 {{-   $merged = set $merged "checksum/llm-provider-configs" ($llmConfig | toJson | sha256sum) }}
 {{- end }}
 {{- /* Env from a Secret is read at container start, so a changed gateway URL or key restarts its consumers. */}}
-{{- $gatewayConsumers := list "llamacloud.component.backend" "llamacloud.component.usage" "llamacloud.component.temporal.worker" "llamacloud.component.temporal.llamaParse" }}
+{{- $gatewayConsumers := list "llamacloud.component.backend" "llamacloud.component.temporal.worker" "llamacloud.component.temporal.llamaParse" }}
 {{- if and .component (has .component.prefix $gatewayConsumers) (include "llamacloud.managedInference.url" .root) }}
 {{-   $merged = set $merged "checksum/managed-inference" (.root.Values.config.managedInference | toJson | sha256sum) }}
 {{- end }}
 {{- /* Usage writers read credit rate overrides from common-config at container start, so a rate change restarts them. */}}
-{{- $creditRateConsumers := list "llamacloud.component.backend" "llamacloud.component.temporal.worker" "llamacloud.component.usage" }}
+{{- $creditRateConsumers := list "llamacloud.component.backend" "llamacloud.component.temporal.worker" }}
 {{- $creditRates := ((.root.Values.config).usageCaps).creditRateOverrides }}
 {{- if and .component (has .component.prefix $creditRateConsumers) $creditRates }}
 {{-   $merged = set $merged "checksum/credit-rate-overrides" ($creditRates | toJson | sha256sum) }}
+{{- end }}
+{{- /* Parse workers read OCR_SERVER_URL and LAYOUT_EXTRACTION_V3_ENDPOINT from urls-config at container start, so consolidated endpoint changes restart them. */}}
+{{- if and .component (eq .component.prefix "llamacloud.component.temporal.llamaParse") (((.root.Values.config).parseModels).allInOne | default false) (not (include "llamacloud.managedInference.url" .root)) }}
+{{-   $ocrEnabled := ((((.root.Values.config).parseOcr).enabled) | default false) }}
+{{-   $layoutEnabled := ((((.root.Values.config).parseLayoutDetection).enabled) | default false) }}
+{{-   $parseModelsConfig := dict "allInOne" true "ocrEnabled" $ocrEnabled "layoutEnabled" $layoutEnabled }}
+{{-   $merged = set $merged "checksum/parse-models" ($parseModelsConfig | toJson | sha256sum) }}
 {{- end }}
 {{- range $key, $value := $merged }}
 {{ $key }}: {{ $value | quote }}
@@ -154,7 +161,6 @@ Activated Components
 {{- define "llamacloud.components" }}
 {{- $activated := dict }}
 {{- $activated = set $activated "backend" (include "llamacloud.component.backend" . | fromYaml) }}
-{{- $activated = set $activated "usage" (include "llamacloud.component.usage" . | fromYaml) }}
 {{- if (($.Values.config).frontend).enabled }}
 {{- $activated = set $activated "frontend" (include "llamacloud.component.frontend" . | fromYaml) }}
 {{- end }}
@@ -165,13 +171,16 @@ Activated Components
 {{- end }}
 {{- /* With a managed inference gateway, Parse calls these GPU services there (urls-config). */}}
 {{- if not (include "llamacloud.managedInference.url" .) }}
-{{- if (($.Values.config).parseOcr).enabled }}
-{{- $activated = set $activated "llamaParseOcr" (include "llamacloud.component.llamaParseOcr" . | fromYaml) }}
-{{- end }}
-{{- if (($.Values.config).parseLayoutDetectionV3).enabled }}
-{{- $activated = set $activated "llamaParseLayoutDetectionApiV3" (include "llamacloud.component.llamaParseLayoutDetectionApiV3" . | fromYaml) }}
-{{- else if (($.Values.config).parseLayoutDetection).enabled }}
-{{- $activated = set $activated "llamaParseLayoutDetectionApi" (include "llamacloud.component.llamaParseLayoutDetectionApi" . | fromYaml) }}
+{{- $parseModelsAllInOne := ((($.Values.config).parseModels).allInOne | default false) }}
+{{- if $parseModelsAllInOne }}
+{{-   $activated = set $activated "llamaParseModels" (include "llamacloud.component.llamaParseModels" . | fromYaml) }}
+{{- else }}
+{{-   if (($.Values.config).parseOcr).enabled }}
+{{-     $activated = set $activated "llamaParseOcr" (include "llamacloud.component.llamaParseOcr" . | fromYaml) }}
+{{-   end }}
+{{-   if (($.Values.config).parseLayoutDetection).enabled }}
+{{-     $activated = set $activated "llamaParseLayoutDetectionApi" (include "llamacloud.component.llamaParseLayoutDetectionApi" . | fromYaml) }}
+{{-   end }}
 {{- end }}
 {{- /* Form-field detection runs the FFDetr detector in-cluster, for deployments
        with no Modal endpoint to call. Its own if, not another branch of the chain

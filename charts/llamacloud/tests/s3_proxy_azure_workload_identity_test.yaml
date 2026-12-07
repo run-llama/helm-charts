@@ -79,10 +79,12 @@ tests:
         value: llamacloud-temporal-parse
 
 - it: leaves pods without S3Proxy unlabeled
+  set:
+    config.frontend.enabled: true
   template: ../templates/llamacloud/deployment.yaml
   documentSelector:
     path: .metadata.name
-    value: llamacloud-telemetry
+    value: llamacloud-web
   asserts:
     - notExists:
         path: .spec.template.metadata.labels["azure.workload.identity/use"]
@@ -128,10 +130,12 @@ tests:
         value: 00000000-1111-2222-3333-444444444444
 
 - it: does not annotate service accounts of pods without S3Proxy
+  set:
+    config.frontend.enabled: true
   template: ../templates/llamacloud/serviceaccount.yaml
   documentSelector:
     path: .metadata.name
-    value: llamacloud-telemetry
+    value: llamacloud-web
   asserts:
     - notExists:
         path: .metadata.annotations["azure.workload.identity/client-id"]
