@@ -186,7 +186,7 @@ tests:
         awsBedrock:
           region: us-east-1
           sonnet3_5ModelVersionName: "us.anthropic.claude-3-5-sonnet-20240620-v1:0"
-          sonnet4_5ModelVersionName: "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+          sonnet4_5ModelVersionName: "us.anthropic.claude-sonnet-4-6"
           haiku4_5ModelVersionName: "us.anthropic.claude-haiku-4-5-20251001-v1:0"
   template: ../templates/llamacloud/secrets/llm.aws.yaml
   asserts:
@@ -203,13 +203,13 @@ tests:
         value: dXMuYW50aHJvcGljLmNsYXVkZS0zLTUtc29ubmV0LTIwMjQwNjIwLXYxOjA=
     - equal:
         path: .data.AWS_BEDROCK_SONNET_4_5_MODEL_VERSION_NAME
-        value: dXMuYW50aHJvcGljLmNsYXVkZS1zb25uZXQtNC01LTIwMjUwOTI5LXYxOjA=
+        value: dXMuYW50aHJvcGljLmNsYXVkZS1zb25uZXQtNC02
     - equal:
         path: .data.BEDROCK_ANTHROPIC_SONNET_4_5_VERSION_NAME
-        value: dXMuYW50aHJvcGljLmNsYXVkZS1zb25uZXQtNC01LTIwMjUwOTI5LXYxOjA=
+        value: dXMuYW50aHJvcGljLmNsYXVkZS1zb25uZXQtNC02
     - equal:
         path: .data.BEDROCK_ANTHROPIC_SONNET_4_5_MODEL_ID
-        value: dXMuYW50aHJvcGljLmNsYXVkZS1zb25uZXQtNC01LTIwMjUwOTI5LXYxOjA=
+        value: dXMuYW50aHJvcGljLmNsYXVkZS1zb25uZXQtNC02
     - equal:
         path: .data.AWS_BEDROCK_HAIKU_4_5_MODEL_VERSION_NAME
         value: dXMuYW50aHJvcGljLmNsYXVkZS1oYWlrdS00LTUtMjAyNTEwMDEtdjE6MA==

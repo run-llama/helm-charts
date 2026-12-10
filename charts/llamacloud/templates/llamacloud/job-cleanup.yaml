@@ -27,20 +27,27 @@ spec:
       containers:
       - name: cleanup
         image: {{ (((.Values.config).temporal).jobCleanup).image }}
+        {{- with (((.Values.config).temporal).jobCleanup).resources }}
+        resources: {{- toYaml . | nindent 10 }}
+        {{- end }}
+        # The pod runs as the distroless image's nonroot user (65532), whose home is writable
+        # for kubectl's discovery cache. --ignore-not-found makes a missing job a no-op.
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          runAsGroup: 65532
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
         command:
-          - /bin/sh
-          - -c
-          - |
-            JOB_NAME="{{ .Release.Name }}-temporal-search-attributes"
-            NAMESPACE="{{ .Release.Namespace }}"
-
-            if kubectl get job "$JOB_NAME" -n "$NAMESPACE" >/dev/null 2>&1; then
-              echo "Deleting existing $JOB_NAME so Helm can recreate it (spec.template is immutable)..."
-              kubectl delete job "$JOB_NAME" -n "$NAMESPACE" --ignore-not-found=true
-              echo "Deleted $JOB_NAME"
-            else
-              echo "No existing $JOB_NAME, nothing to clean up"
-            fi
+          - kubectl
+          - delete
+          - job
+          - {{ printf "%s-temporal-search-attributes" .Release.Name | quote }}
+          - --namespace={{ .Release.Namespace }}
+          - --ignore-not-found=true
 ---
 apiVersion: v1
 kind: ServiceAccount

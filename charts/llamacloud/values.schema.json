@@ -1051,6 +1051,39 @@
                             "properties": {
                                 "image": {
                                     "type": "string"
+                                },
+                                "resources": {
+                                    "type": "object",
+                                    "properties": {
+                                        "limits": {
+                                            "type": "object",
+                                            "properties": {
+                                                "memory": {
+                                                    "type": [
+                                                        "string",
+                                                        "number"
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        "requests": {
+                                            "type": "object",
+                                            "properties": {
+                                                "cpu": {
+                                                    "type": [
+                                                        "string",
+                                                        "number"
+                                                    ]
+                                                },
+                                                "memory": {
+                                                    "type": [
+                                                        "string",
+                                                        "number"
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             },
                             "additionalProperties": false
@@ -1083,6 +1116,39 @@
                                 },
                                 "image": {
                                     "type": "string"
+                                },
+                                "resources": {
+                                    "type": "object",
+                                    "properties": {
+                                        "limits": {
+                                            "type": "object",
+                                            "properties": {
+                                                "memory": {
+                                                    "type": [
+                                                        "string",
+                                                        "number"
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        "requests": {
+                                            "type": "object",
+                                            "properties": {
+                                                "cpu": {
+                                                    "type": [
+                                                        "string",
+                                                        "number"
+                                                    ]
+                                                },
+                                                "memory": {
+                                                    "type": [
+                                                        "string",
+                                                        "number"
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             },
                             "additionalProperties": false
@@ -2020,6 +2086,33 @@
                         }
                     }
                 },
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "resources": {
+                            "type": "object",
+                            "properties": {
+                                "requests": {
+                                    "type": "object",
+                                    "properties": {
+                                        "cpu": {
+                                            "type": [
+                                                "string",
+                                                "number"
+                                            ]
+                                        },
+                                        "memory": {
+                                            "type": [
+                                                "string",
+                                                "number"
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "server": {
                     "type": "object",
                     "properties": {
@@ -2200,6 +2293,48 @@
                                             }
                                         }
                                     }
+                                },
+                                "history.enableVersionReactivationSignals": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "constraints": {
+                                                "type": "object"
+                                            },
+                                            "value": {
+                                                "type": "boolean"
+                                            }
+                                        }
+                                    }
+                                },
+                                "system.enableActivityEagerExecution": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "constraints": {
+                                                "type": "object"
+                                            },
+                                            "value": {
+                                                "type": "boolean"
+                                            }
+                                        }
+                                    }
+                                },
+                                "system.visibilityEnableUnifiedQueryConverter": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "constraints": {
+                                                "type": "object"
+                                            },
+                                            "value": {
+                                                "type": "boolean"
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         },
@@ -2333,6 +2468,9 @@
                                 }
                             }
                         },
+                        "replicaCount": {
+                            "type": "integer"
+                        },
                         "worker": {
                             "type": "object",
                             "properties": {
@@ -2384,11 +2522,41 @@
                         }
                     }
                 },
+                "test": {
+                    "type": "object",
+                    "properties": {
+                        "resources": {
+                            "type": "object",
+                            "properties": {
+                                "requests": {
+                                    "type": "object",
+                                    "properties": {
+                                        "cpu": {
+                                            "type": [
+                                                "string",
+                                                "number"
+                                            ]
+                                        },
+                                        "memory": {
+                                            "type": [
+                                                "string",
+                                                "number"
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "web": {
                     "type": "object",
                     "properties": {
                         "enabled": {
                             "type": "boolean"
+                        },
+                        "replicaCount": {
+                            "type": "integer"
                         },
                         "resources": {
                             "type": "object",

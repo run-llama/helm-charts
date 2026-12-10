@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## [0.14.1] - 2026-12-10
+
+### Platform
+- **[Security]** Security updates
+- **[Improvement]** Upgraded the bundled Temporal subchart to `~1.9.0` (Temporal server and admin-tools `1.32.3`, Web UI `2.59.0`, with no PostgreSQL schema changes). If your values pin `temporal-subchart.server.image.tag` or `temporal-subchart.admintools.image.tag`, update them to `1.32.3`.
+- **[Improvement]** Added default CPU and memory requests to the Temporal hook Jobs and `helm test` pod. Override with `config.temporal.searchAttributesJob.resources`, `config.temporal.jobCleanup.resources`, `temporal-subchart.schema.resources`, and `temporal-subchart.test.resources`.
+- **[Improvement]** The pre-upgrade Temporal cleanup hook now uses `registry.k8s.io/kubectl:v1.36.8` (digest-pinned, non-root) instead of `bitnami/kubectl`. If you mirror images, mirror `registry.k8s.io/kubectl` and point `config.temporal.jobCleanup.image` at it.
+- **[Feature]** `config.parseModels.allInOne: true` now also consolidates `config.parseFormFieldDetection` into the `llamacloud-parse-models` Deployment. Set `config.parseModels.gpu: true` if `config.parseFormFieldDetection.gpu` is `true`. `VLLM_API_KEY` cannot be set on `llamaParseModels` or absorbed workloads when form-field detection is enabled.
+- **[Improvement]** Requests for `anthropic-sonnet-4.5` now route to Claude Sonnet 4.6 across Anthropic, AWS Bedrock, and Vertex AI following Anthropic's retirement of Sonnet 4.5, and `config.llms.awsBedrock.sonnet4_5ModelVersionName` now defaults to `anthropic.claude-sonnet-4-6`. If your values pin `sonnet4_5ModelVersionName` to a retired Sonnet 4.5 ID, update it to a Sonnet 4.6 model ID.
+- **[Removal]** Removed the legacy `/api/v1/beta/batch-processing` endpoints. Use `/api/v2/batches` instead.
+
+### Parse
+- **[Fix]** Fixed Fast-tier `.pptx` jobs failing during LibreOffice conversion on decks that need XML repair.
+
 ## [0.14.0] - 2026-12-07
 
 ### Breaking Changes

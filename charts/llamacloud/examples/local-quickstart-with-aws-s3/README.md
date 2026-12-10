@@ -5,7 +5,7 @@ This example demonstrates how to deploy LlamaCloud locally using AWS S3 for stor
 ## Overview
 
 This deployment configuration includes:
-- Local infrastructure services (PostgreSQL, MongoDB, Redis, Temporal)
+- Local infrastructure services: PostgreSQL, MongoDB and Redis (Valkey) from the official images in `datastores.yaml`, and Temporal
 - AWS S3 for object storage (parsed documents, files, outputs)
 - OIDC authentication support
 - Optional LLM provider integrations
@@ -205,8 +205,8 @@ config:
       secretAccessKey: "<REPLACE_OR_REMOVE>"
     providerConfigs:
       - provider: bedrock
-        model_id: anthropic-sonnet-4.5
-        provider_model_name: "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+        model_id: anthropic-sonnet-4.6
+        provider_model_name: "us.anthropic.claude-sonnet-4-6"
         priority: 200
 ```
 
@@ -301,7 +301,7 @@ ingress:
 ### Step 2: Deploy LlamaCloud
 
 ```bash
-# Deploy llamacloud with the supporting helm charts
+# Deploy the datastores (datastores.yaml), Temporal and LlamaCloud
 ./local_up.sh
 ```
 

@@ -359,10 +359,10 @@ config:
           api_key: "bifrost"
           base_url: "http://my-release-bifrost-subchart:8080/openai"
 
-      - id: "bifrost-anthropic-sonnet-4.5"
+      - id: "bifrost-anthropic-sonnet-4.6"
         provider: "anthropic"
-        model_id: "anthropic-sonnet-4.5"
-        provider_model_name: "claude-sonnet-4-5"
+        model_id: "anthropic-sonnet-4.6"
+        provider_model_name: "claude-sonnet-4-6"
         enabled: true
         credentials:
           api_key: "bifrost"

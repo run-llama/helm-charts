@@ -98,7 +98,7 @@ cannot write subchart values, so the operator sets its TLS under
 temporal-subchart.server.config.persistence.datastores.<store>.sql. This refuses to render
 when that connection would be weaker than postgresql.sslMode.
 
-The effective mode follows Temporal 1.31's postgres plugin (buildDSNAttr): a
+The effective mode follows Temporal's postgres plugin (buildDSNAttr, same in 1.31 and 1.32): a
 connectAttributes.sslmode wins; otherwise tls.enabled gives verify-full with
 enableHostVerification and require without; otherwise disable.
 */}}

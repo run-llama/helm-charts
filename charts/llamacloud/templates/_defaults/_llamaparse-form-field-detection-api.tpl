@@ -133,13 +133,12 @@ failureThreshold: 10
 {{/*
 Form Field Detection Environment Variables.
 
-The four detection floors are the knobs this service reads (app/labels.py): a
-detection is kept only when its score clears the floor for its class, and
-FFDETR_RESOLUTION is the square edge length, in pixels, that each page image is
-resized to before inference. They are emitted here with the same values the
-image bakes in, so the numbers a cluster runs with are visible in the rendered
+The three per-class detection floors are the score thresholds this service reads
+(models/ffdetr/server/postprocess): a detection is kept only when its score
+clears the floor for its class. They are emitted here with the same values the
+server defaults to, so the numbers a cluster runs with are visible in the rendered
 manifest instead of hidden inside the container. Keep them in step with the
-ENV lines in models/ffdetr/Dockerfile.*; a value set in extraEnvVariables is rendered
+defaults in models/ffdetr/server/postprocess; a value set in extraEnvVariables is rendered
 after these and wins, because a duplicate name later in a container's env list
 is the one that takes effect.
 
@@ -154,8 +153,7 @@ Parameters:
   value: "0.35"
 - name: FFDETR_CHOICE_MIN_SCORE
   value: "0.30"
-- name: FFDETR_RESOLUTION
-  value: "1024"
+{{- include "llamacloud.fips.goEnv" .root }}
 {{- if (.component).extraEnvVariables }}
 {{ toYaml (.component).extraEnvVariables }}
 {{- end }}

@@ -108,7 +108,7 @@ tests:
     # Pinned to a digest; Renovate moves the digest itself.
     - matchRegex:
         path: .spec.template.spec.containers[0].image
-        pattern: ^bitnami/kubectl:latest@sha256:[0-9a-f]{64}$
+        pattern: ^registry\.k8s\.io/kubectl:v[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$
 
 - it: jobCleanup.image override should propagate to cleanup container
   set:
@@ -158,3 +158,45 @@ tests:
     - notContains:
         path: .rules[0].verbs
         content: update
+# Kyverno require-resource-requests: the hook must carry CPU and memory requests.
+- it: should set default resource requests on the cleanup container
+  set:
+    temporal:
+      deploy: true
+    config:
+      temporal:
+        searchAttributesJob:
+          enabled: true
+  template: ../templates/llamacloud/job-cleanup.yaml
+  documentIndex: 0
+  asserts:
+  - equal:
+      path: spec.template.spec.containers[0].resources.requests
+      value: {cpu: 20m, memory: 64Mi}
+# The default image is distroless: no shell, and it would run as root without a securityContext.
+- it: runs kubectl directly as a non-root user
+  set:
+    temporal:
+      deploy: true
+    config:
+      temporal:
+        searchAttributesJob:
+          enabled: true
+  template: ../templates/llamacloud/job-cleanup.yaml
+  documentIndex: 0
+  asserts:
+  - equal:
+      path: spec.template.spec.containers[0].command
+      value:
+      - kubectl
+      - delete
+      - job
+      - test-release-temporal-search-attributes
+      - --namespace=test-namespace
+      - --ignore-not-found=true
+  - equal:
+      path: spec.template.spec.containers[0].securityContext.runAsNonRoot
+      value: true
+  - equal:
+      path: spec.template.spec.containers[0].securityContext.runAsUser
+      value: 65532

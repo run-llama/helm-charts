@@ -106,8 +106,8 @@ config:
       secretAccessKey: "<REPLACE_OR_REMOVE>"
     providerConfigs:
       - provider: bedrock
-        model_id: anthropic-sonnet-4.5
-        provider_model_name: "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+        model_id: anthropic-sonnet-4.6
+        provider_model_name: "us.anthropic.claude-sonnet-4-6"
         priority: 200
 
     googleVertexAi:
@@ -142,7 +142,7 @@ config:
     searchAttributesJob:
       enabled: true
 
-      image: "docker.io/temporalio/admin-tools:1.31.2"
+      image: "docker.io/temporalio/admin-tools:1.32.3"
       attributes:
       - name: Project
         type: Keyword
@@ -160,10 +160,10 @@ config:
   jobs:
     maxJobsInExecutionPerJobType: 10
     maxIndexJobsInExecution: 100000
-    maxDocumentIngestionJobsInExecution: 1
+    maxDocumentIngestionJobsInExecution: 5
     includeJobErrorDetails: true
     defaultTransformDocumentTimeoutSeconds: "240"
-    transformEmbeddingCharLimit: "11520000"
+    transformEmbeddingCharLimit: "10800000"
 
   parse:
     debugMode: false
@@ -178,14 +178,14 @@ config:
     enabled: true
 
 frontend:
-  image: docker.io/llamaindex/llamacloud-frontend:0.14.0
+  image: docker.io/llamaindex/llamacloud-frontend:0.14.1
   resources:
     requests:
       cpu: "250m"
       memory: "256Mi"
 
 backend:
-  image: docker.io/llamaindex/llamacloud-backend:0.14.0
+  image: docker.io/llamaindex/llamacloud-backend:0.14.1
   resources: 
     requests:
       cpu: "250m"
@@ -197,7 +197,7 @@ backend:
     value: "<REPLACE>"
 
 llamaParseOcr:
-  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.0
+  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.1
   resources:
     requests:
       cpu: "250m"
@@ -221,7 +221,7 @@ llamaParseLayoutDetectionApi:
 
 temporalWorkloads:
   llamaParse:
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.0
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.1
     resources:
       requests:
         cpu: "250m"
@@ -234,7 +234,7 @@ temporalWorkloads:
 
   workers:
     temporal-jobs-worker:
-      image: docker.io/llamaindex/llamacloud-backend:0.14.0
+      image: docker.io/llamaindex/llamacloud-backend:0.14.1
       imagePullPolicy: IfNotPresent
       resources:
         requests:
