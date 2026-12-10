@@ -19,7 +19,7 @@ chart:
 tests:
 # Regression: first install of the chart deadlocked because the search-attributes
 # Job hardcoded `/bin/bash` as the entrypoint, but the configured image
-# (temporalio/admin-tools:1.31.2) ships only busybox sh. The container crash-
+# (temporalio/admin-tools:1.32.3) ships only busybox sh. The container crash-
 # looped with `exec: "/bin/bash": stat /bin/bash: no such file or directory`,
 # the Temporal namespace (named after $Release.Namespace) never got created,
 # and the temporal-parse worker hung on "Namespace ... is not found." The script
@@ -32,7 +32,7 @@ tests:
       temporal:
         searchAttributesJob:
           enabled: true
-          image: "temporalio/admin-tools:1.31.2"
+          image: "temporalio/admin-tools:1.32.3"
           attributes:
           - name: Project
             type: Keyword
@@ -119,3 +119,20 @@ tests:
   asserts:
     - hasDocuments:
         count: 0
+# Kyverno require-resource-requests: the Job must carry CPU and memory requests.
+- it: should set default resource requests on the search-attributes container
+  set:
+    temporal:
+      deploy: true
+    config:
+      temporal:
+        searchAttributesJob:
+          enabled: true
+  template: ../templates/llamacloud/job.yaml
+  asserts:
+  - equal:
+      path: spec.template.spec.containers[0].resources.requests
+      value: {cpu: 50m, memory: 64Mi}
+  - equal:
+      path: spec.template.spec.containers[0].resources.limits.memory
+      value: 256Mi

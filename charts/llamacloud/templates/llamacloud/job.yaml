@@ -28,7 +28,7 @@ spec:
         imagePullPolicy: IfNotPresent
         command:
           # Use /bin/sh, not /bin/bash: the configured image
-          # (temporalio/admin-tools:1.31.2 by default) ships only busybox sh.
+          # (temporalio/admin-tools:1.32.3 by default) ships only busybox sh.
           # The script body below is POSIX-compatible.
           - /bin/sh
           - -c
@@ -101,6 +101,9 @@ spec:
             fi
             {{- end }}
             echo "Search attributes setup completed"
+        {{- with (((.Values.config).temporal).searchAttributesJob).resources }}
+        resources: {{- toYaml . | nindent 10 }}
+        {{- end }}
         env:
         - name: TEMPORAL_CLI_ADDRESS
           value: {{ $temporalEndpoint | quote }}

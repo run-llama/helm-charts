@@ -22,27 +22,18 @@ helm upgrade --install ingress-nginx ingress-nginx \
   --namespace ingress-nginx --create-namespace
 fi
 
-if helm status postgresql &> /dev/null; then
-  echo "Release postgresql exists."
+# PostgreSQL, MongoDB and Redis (Valkey) from the official images: datastores.yaml.
+# An install from before this file still runs them as Bitnami Helm releases. Uninstall those
+# (helm uninstall postgresql mongodb redis) and rerun this script to switch.
+if helm status postgresql &> /dev/null || helm status mongodb &> /dev/null || helm status redis &> /dev/null; then
+  echo "Bitnami datastore releases exist; keeping them. Run 'helm uninstall postgresql mongodb redis' first to switch to datastores.yaml."
 else
-  echo "Installing PostgreSQL..."
-  helm upgrade --install postgresql oci://registry-1.docker.io/bitnamicharts/postgresql -f postgresql.yaml --wait --timeout 10m
+  echo "Installing PostgreSQL, MongoDB and Redis..."
+  kubectl apply -f datastores.yaml
+  for store in statefulset/postgresql statefulset/mongodb deployment/redis; do
+    kubectl rollout status "$store" --timeout=10m
+  done
 fi
-
-if helm status mongodb &> /dev/null; then
-  echo "Release mongodb exists."
-else
-  echo "Installing MongoDB..."
-  helm upgrade --install mongodb oci://registry-1.docker.io/bitnamicharts/mongodb -f mongodb.yaml --wait --timeout 10m
-fi
-
-if helm status redis &> /dev/null; then
-  echo "Release redis exists."
-else
-  echo "Installing Redis..."
-  helm upgrade --install redis oci://registry-1.docker.io/bitnamicharts/redis -f redis.yaml --wait --timeout 10m
-fi
-
 
 if helm status temporal &> /dev/null; then
   echo "Release temporal exists."

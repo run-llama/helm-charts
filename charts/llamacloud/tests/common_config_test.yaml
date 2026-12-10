@@ -211,3 +211,53 @@ tests:
   asserts:
     - notExists:
         path: .data.CLEANUP_RETENTION
+
+- it: renders effective runtime defaults for quota-backing job env vars
+  template: ../templates/llamacloud/configmaps/common.yaml
+  asserts:
+    - equal:
+        path: .data.MAX_JOBS_IN_EXECUTION_PER_JOB_TYPE
+        value: "10"
+    - equal:
+        path: .data.MAX_INDEX_JOBS_IN_EXECUTION
+        value: "100000"
+    - equal:
+        path: .data.MAX_DOCUMENT_INGESTION_JOBS_IN_EXECUTION
+        value: "5"
+    - equal:
+        path: .data.TRANSFORM_EMBEDDING_CHAR_LIMIT
+        value: "10800000"
+
+- it: applies config.jobs overrides including explicit zero and empty char limit fallback
+  set:
+    config:
+      jobs:
+        maxJobsInExecutionPerJobType: 20
+        maxIndexJobsInExecution: 0
+        maxDocumentIngestionJobsInExecution: 8
+        transformEmbeddingCharLimit: ""
+  template: ../templates/llamacloud/configmaps/common.yaml
+  asserts:
+    - equal:
+        path: .data.MAX_JOBS_IN_EXECUTION_PER_JOB_TYPE
+        value: "20"
+    - equal:
+        path: .data.MAX_INDEX_JOBS_IN_EXECUTION
+        value: "0"
+    - equal:
+        path: .data.MAX_DOCUMENT_INGESTION_JOBS_IN_EXECUTION
+        value: "8"
+    - equal:
+        path: .data.TRANSFORM_EMBEDDING_CHAR_LIMIT
+        value: "10800000"
+
+- it: applies an explicit transformEmbeddingCharLimit override
+  set:
+    config:
+      jobs:
+        transformEmbeddingCharLimit: "20000000"
+  template: ../templates/llamacloud/configmaps/common.yaml
+  asserts:
+    - equal:
+        path: .data.TRANSFORM_EMBEDDING_CHAR_LIMIT
+        value: "20000000"

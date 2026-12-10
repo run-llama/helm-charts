@@ -1,0 +1,68 @@
+suite: temporal-subchart-pins-tests
+
+# Temporal subchart 1.9 (server 1.32) defaults that the chart pins back to the
+# 1.31 behaviour: every server role and the Web UI still render a replica count,
+# and three dynamic config settings 1.32 turned on stay off. See the comments on
+# temporal-subchart in values.yaml.
+
+templates:
+- charts/temporal-subchart/templates/server-deployment.yaml
+# The Deployment includes this template to compute checksum/config.
+- charts/temporal-subchart/templates/server-configmap.yaml
+- charts/temporal-subchart/templates/server-dynamicconfigmap.yaml
+- charts/temporal-subchart/templates/web-deployment.yaml
+
+release:
+  name: llamacloud
+  namespace: llamacloud
+
+set:
+  temporal.deploy: true
+  temporal-subchart.server.config.persistence.datastores.default.sql.connectAddr: postgres:5432
+  temporal-subchart.server.config.persistence.datastores.visibility.sql.connectAddr: postgres:5432
+
+tests:
+- it: renders one replica for each server role by default
+  template: charts/temporal-subchart/templates/server-deployment.yaml
+  asserts:
+    - hasDocuments:
+        count: 4
+    - equal:
+        path: spec.replicas
+        value: 1
+
+- it: lets a role's own replicaCount override the default
+  template: charts/temporal-subchart/templates/server-deployment.yaml
+  set:
+    temporal-subchart.server.frontend.replicaCount: 3
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-subchart-frontend
+  asserts:
+    - equal:
+        path: spec.replicas
+        value: 3
+
+- it: renders one Web UI replica by default
+  template: charts/temporal-subchart/templates/web-deployment.yaml
+  asserts:
+    - equal:
+        path: spec.replicas
+        value: 1
+
+- it: keeps the settings server 1.32 turned on at their 1.31 value
+  template: charts/temporal-subchart/templates/server-dynamicconfigmap.yaml
+  asserts:
+    - matchRegex:
+        path: data["dynamic_config.yaml"]
+        pattern: "system.enableActivityEagerExecution:\\n- constraints: \\{\\}\\n  value: false"
+    - matchRegex:
+        path: data["dynamic_config.yaml"]
+        pattern: "system.visibilityEnableUnifiedQueryConverter:\\n- constraints: \\{\\}\\n  value: false"
+    - matchRegex:
+        path: data["dynamic_config.yaml"]
+        pattern: "history.enableVersionReactivationSignals:\\n- constraints: \\{\\}\\n  value: false"
+    # The existing overrides stay.
+    - matchRegex:
+        path: data["dynamic_config.yaml"]
+        pattern: "activity.enableStandalone:\\n- constraints: \\{\\}\\n  value: true"

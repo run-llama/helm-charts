@@ -1,18 +1,21 @@
 {{/*
 Parse Models Component Settings.
-Consolidates enabled OCR and/or Layout inference into one Deployment
-(llamacloud-parse-models) running llamacloud-ocr-all-in-one.
+Consolidates enabled OCR, Layout, and Form Field Detection inference into one
+Deployment (llamacloud-parse-models) running llamacloud-ocr-all-in-one.
 */}}
 {{ define "llamacloud.component.llamaParseModels" }}
 {{- $ocrEnabled := ((.Values.config).parseOcr).enabled | default false }}
 {{- $layoutEnabled := ((.Values.config).parseLayoutDetection).enabled | default false }}
-{{- if not (or $ocrEnabled $layoutEnabled) }}
-{{-   fail "config.parseModels.allInOne requires config.parseOcr.enabled or config.parseLayoutDetection.enabled" }}
+{{- $ffdetrEnabled := ((.Values.config).parseFormFieldDetection).enabled | default false }}
+{{- if not (or $ocrEnabled $layoutEnabled $ffdetrEnabled) }}
+{{-   fail "config.parseModels.allInOne requires at least one of config.parseOcr.enabled, config.parseLayoutDetection.enabled, or config.parseFormFieldDetection.enabled" }}
 {{- end }}
 {{- $gpu := ((.Values.config).parseModels).gpu | default false }}
+{{- $ocrGpu := and $ocrEnabled (((.Values.config).parseOcr).gpu | default false) }}
 {{- $layoutGpu := and $layoutEnabled (((.Values.config).parseLayoutDetection).gpu | default false) }}
+{{- $ffdetrGpu := and $ffdetrEnabled (((.Values.config).parseFormFieldDetection).gpu | default false) }}
 {{- if not $gpu }}
-{{-   if or (and $ocrEnabled (((.Values.config).parseOcr).gpu | default false)) $layoutGpu }}
+{{-   if or $ocrGpu $layoutGpu $ffdetrGpu }}
 {{-     fail "config.parseModels.gpu is false, but an absorbed model has gpu: true; set config.parseModels.gpu: true or disable the per-model gpu flag" }}
 {{-   end }}
 {{- end }}
@@ -32,17 +35,28 @@ Consolidates enabled OCR and/or Layout inference into one Deployment
 {{-     end }}
 {{-   end }}
 {{- end }}
+{{- $ffdetrAuth := "" }}
+{{- if $ffdetrEnabled }}
+{{-   range (((.Values.llamaParseFormFieldDetectionApi).extraEnvVariables) | default list) }}
+{{-     if eq (index . "name" | default "") "VLLM_API_KEY" }}
+{{-       $ffdetrAuth = toYaml . }}
+{{-     end }}
+{{-   end }}
+{{- end }}
+{{- $modelsAuth := "" }}
+{{- range (((.Values.llamaParseModels).extraEnvVariables) | default list) }}
+{{-   if eq (index . "name" | default "") "VLLM_API_KEY" }}
+{{-     $modelsAuth = toYaml . }}
+{{-   end }}
+{{- end }}
+{{- if and $ffdetrEnabled (or (ne $ocrAuth "") (ne $layoutAuth "") (ne $ffdetrAuth "") (ne $modelsAuth "")) }}
+{{-   fail "config.parseModels.allInOne cannot absorb config.parseFormFieldDetection when VLLM_API_KEY is set on llamaParseModels or an absorbed workload: the Parse worker calls in-cluster FFDETR_ENDPOINT without a bearer token" }}
+{{- end }}
 {{- if and $ocrEnabled $layoutEnabled (ne $ocrAuth $layoutAuth) }}
 {{-   fail "config.parseModels.allInOne cannot reconcile conflicting VLLM_API_KEY entries on llamaParseOcr and the enabled Layout workload; align VLLM_API_KEY across absorbed workloads and llamaParseModels.extraEnvVariables" }}
 {{- end }}
 {{- $requiredAuth := $ocrAuth | default $layoutAuth }}
 {{- if $requiredAuth }}
-{{-   $modelsAuth := "" }}
-{{-   range (((.Values.llamaParseModels).extraEnvVariables) | default list) }}
-{{-     if eq (index . "name" | default "") "VLLM_API_KEY" }}
-{{-       $modelsAuth = toYaml . }}
-{{-     end }}
-{{-   end }}
 {{-   if ne $modelsAuth $requiredAuth }}
 {{-     $bothAuth := and (ne $ocrAuth "") (ne $layoutAuth "") }}
 {{-     $authSource := ternary "OCR and Layout" (ternary "OCR" "Layout" (ne $ocrAuth "")) $bothAuth }}
@@ -50,16 +64,17 @@ Consolidates enabled OCR and/or Layout inference into one Deployment
 {{-     fail (printf "config.parseModels.allInOne suppresses the standalone %s %s; move or match VLLM_API_KEY on llamaParseModels.extraEnvVariables so %s requests stay authenticated" $authSource $deploymentWord $authSource) }}
 {{-   end }}
 {{- end }}
-{{- $mode := "layout" }}
-{{- if and $ocrEnabled $layoutEnabled }}
-{{-   $mode = "all" }}
-{{- else if $ocrEnabled }}
-{{-   $mode = "ocr" }}
-{{- end }}
+{{- $modeParts := list }}
+{{- if $ocrEnabled }}{{- $modeParts = append $modeParts "ocr" }}{{- end }}
+{{- if $layoutEnabled }}{{- $modeParts = append $modeParts "layout" }}{{- end }}
+{{- if $ffdetrEnabled }}{{- $modeParts = append $modeParts "ffdetr" }}{{- end }}
+{{- $mode := ternary "all" (join "," $modeParts) (eq (len $modeParts) 3) }}
 {{- range (((.Values.llamaParseModels).extraEnvVariables) | default list) }}
 {{-   if eq (index . "name" | default "") "ALL_IN_ONE_MODE" }}
-{{-     if or (hasKey . "valueFrom") (not (hasKey . "value")) (ne (toString (index . "value")) $mode) }}
-{{-       fail (printf "llamaParseModels.extraEnvVariables cannot set ALL_IN_ONE_MODE to anything other than inferred mode %q; ALL_IN_ONE_MODE is derived from config.parseOcr.enabled and config.parseLayoutDetection.enabled" $mode) }}
+{{-     $override := toString (index . "value") }}
+{{-     $legacyAll := and $ocrEnabled $layoutEnabled (not $ffdetrEnabled) (eq $override "all") }}
+{{-     if or (hasKey . "valueFrom") (not (hasKey . "value")) (and (ne $override $mode) (not $legacyAll)) }}
+{{-       fail (printf "llamaParseModels.extraEnvVariables cannot set ALL_IN_ONE_MODE to anything other than inferred mode %q; ALL_IN_ONE_MODE is derived from config.parseOcr.enabled, config.parseLayoutDetection.enabled, and config.parseFormFieldDetection.enabled" $mode) }}
 {{-     end }}
 {{-   end }}
 {{- end }}
@@ -67,6 +82,7 @@ Consolidates enabled OCR and/or Layout inference into one Deployment
 {{- $component = set $component "prefix" "llamacloud.component.llamaParseModels" }}
 {{- $component = set $component "name" "llamacloud-parse-models" }}
 {{- $component = set $component "allInOneMode" $mode }}
+{{- $component = set $component "ffdetrEnabled" $ffdetrEnabled }}
 {{- $component = set $component "gpuEnabled" $gpu }}
 {{- $suffix := ternary "" "-cpu" $gpu }}
 {{- $defaultImage := printf "docker.io/llamaindex/llamacloud-ocr-all-in-one:%s%s" .Chart.AppVersion $suffix }}
@@ -112,7 +128,7 @@ limits:
 
 {{/*
 Parse Models Liveness Probe.
-All three ALL_IN_ONE_MODE modes (all, ocr, layout) serve readiness on /health.
+All chart ALL_IN_ONE_MODE modes (all, or any non-empty subset of ocr,layout,ffdetr) serve readiness on /health.
 */}}
 {{ define "llamacloud.component.llamaParseModels.livenessProbe" }}
 httpGet:
@@ -154,19 +170,25 @@ Parameters:
 - root: $
 */}}
 {{ define "llamacloud.component.llamaParseModels.env" }}
-{{- $hasModeOverride := false }}
+{{- $extra := list }}
 {{- range ((.component).extraEnvVariables | default list) }}
-{{-   if eq (index . "name" | default "") "ALL_IN_ONE_MODE" }}
-{{-     $hasModeOverride = true }}
+{{-   if ne (index . "name" | default "") "ALL_IN_ONE_MODE" }}
+{{-     $extra = append $extra . }}
 {{-   end }}
 {{- end }}
-{{- if not $hasModeOverride }}
 - name: ALL_IN_ONE_MODE
   value: {{ (.component).allInOneMode | quote }}
+{{- if (.component).ffdetrEnabled }}
+- name: FFDETR_TEXTBOX_MIN_SCORE
+  value: "0.35"
+- name: FFDETR_SIGNATURE_MIN_SCORE
+  value: "0.35"
+- name: FFDETR_CHOICE_MIN_SCORE
+  value: "0.30"
 {{- end }}
 {{- include "llamacloud.fips.goEnv" .root }}
-{{- if (.component).extraEnvVariables }}
-{{ toYaml (.component).extraEnvVariables }}
+{{- if $extra }}
+{{ toYaml $extra }}
 {{- end }}
 {{- end }}
 

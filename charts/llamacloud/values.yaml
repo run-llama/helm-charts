@@ -181,6 +181,8 @@ temporal-subchart:
   web:
     ## @param temporal-subchart.web.enabled Enable Temporal Web UI
     enabled: true
+    ## @param temporal-subchart.web.replicaCount Temporal Web UI replicas. Subchart 1.9 renders no replica count unless one is set; 1 keeps what earlier releases rendered.
+    replicaCount: 1
     service:
       ## @param temporal-subchart.web.service.port Port for Temporal Web UI service
       port: 80
@@ -205,7 +207,25 @@ temporal-subchart:
       limits:
         # @schema type: [string, number]
         memory: 256Mi
+  ## @param temporal-subchart.schema.resources [object] Resource requests/limits for the schema and namespace hook Jobs
+  schema:
+    resources:
+      requests:
+        # @schema type: [string, number]
+        cpu: 50m
+        # @schema type: [string, number]
+        memory: 128Mi
+  ## @param temporal-subchart.test.resources [object] Resource requests/limits for the `helm test` cluster-health pod
+  test:
+    resources:
+      requests:
+        # @schema type: [string, number]
+        cpu: 10m
+        # @schema type: [string, number]
+        memory: 32Mi
   server:
+    ## @param temporal-subchart.server.replicaCount Default replicas for each Temporal server role (frontend, history, matching, worker); a role's own `replicaCount` overrides it. Subchart 1.9 renders no replica count unless one is set; 1 keeps what earlier releases rendered.
+    replicaCount: 1
     config:
       persistence:
         ## @param temporal-subchart.server.config.persistence.defaultStore Name of the datastore used as default
@@ -271,7 +291,7 @@ temporal-subchart:
               maxConnLifetime: "1h"
     # Standalone Activities need transition history and CHASM
     # (Temporal Server >= 1.28). Enable all three flags together.
-    ## @param temporal-subchart.server.dynamicConfig [object] Temporal dynamic config overrides. Enables Standalone Activities (requires Temporal Server >= 1.28; the three flags must be set together) and raises the per-host, per-namespace long-poll ceiling to 2400.
+    ## @param temporal-subchart.server.dynamicConfig [object] Temporal dynamic config overrides. Enables Standalone Activities (requires Temporal Server >= 1.28; the three flags must be set together), raises the per-host, per-namespace long-poll ceiling to 2400, and keeps three settings Temporal Server 1.32 turned on by default at their 1.31 value (off).
     dynamicConfig:
       history.enableTransitionHistory:
         - value: true
@@ -288,6 +308,22 @@ temporal-subchart:
       # (staging, 2026-11-11). 2400 is what LlamaCloud SaaS runs.
       frontend.namespaceCount:
         - value: 2400
+          constraints: {}
+      # Temporal Server 1.32 turned these on by default; they stay at the 1.31
+      # value until each is checked, as LlamaCloud SaaS runs them. Eager
+      # activities skip matching, which bypasses task-queue fairness and the
+      # backlog worker autoscaling reads. The unified visibility query converter
+      # rejects some queries the legacy one accepted (1.33 removes the legacy
+      # one). Version reactivation signals change how Worker Deployment versions
+      # drain.
+      system.enableActivityEagerExecution:
+        - value: false
+          constraints: {}
+      system.visibilityEnableUnifiedQueryConverter:
+        - value: false
+          constraints: {}
+      history.enableVersionReactivationSignals:
+        - value: false
           constraints: {}
     # Subchart >=1.3 defaults this to a tcpSocket probe, which reports Ready
     # before WorkflowService is serving. Frontend gRPC is not TLS-wrapped, so the
@@ -530,8 +566,8 @@ config:
       secretAccessKey: ""
       ## @param config.llms.awsBedrock.sonnet3_5ModelVersionName Sonnet 3.5 model version name example. Usually needs a 'us.', 'global.', or 'eu.' prefix.
       sonnet3_5ModelVersionName: "anthropic.claude-3-5-sonnet-20240620-v1:0"
-      ## @param config.llms.awsBedrock.sonnet4_5ModelVersionName Sonnet 4.5 model version name example. Usually needs a 'us.', 'global.', or 'eu.' prefix.
-      sonnet4_5ModelVersionName: "anthropic.claude-sonnet-4-5-20250929-v1:0"
+      ## @param config.llms.awsBedrock.sonnet4_5ModelVersionName Bedrock model for the Sonnet 4.5 setting. Anthropic retired Sonnet 4.5, so it defaults to Sonnet 4.6. Usually needs a 'us.', 'global.', or 'eu.' prefix.
+      sonnet4_5ModelVersionName: "anthropic.claude-sonnet-4-6"
       ## @param config.llms.awsBedrock.haiku4_5ModelVersionName Haiku 4.5 model version name example. Usually needs a 'us.', 'global.', or 'eu.' prefix.
       haiku4_5ModelVersionName: "anthropic.claude-haiku-4-5-20251001-v1:0"
       ## @param config.llms.awsBedrock.secret Name of the existing secret to use for the AWS Bedrock API key
@@ -563,7 +599,7 @@ config:
     ##   OpenAI: openai-gpt-4o, openai-gpt-4o-mini, openai-gpt-4-1, openai-gpt-4-1-mini,
     ##           openai-gpt-4-1-nano, openai-gpt-5, openai-gpt-5-mini, openai-gpt-5-nano,
     ##           openai-text-embedding-3-small, openai-text-embedding-3-large
-    ##   Anthropic: anthropic-sonnet-3.5, anthropic-sonnet-4.5, anthropic-haiku-4.5
+    ##   Anthropic: anthropic-sonnet-3.5, anthropic-sonnet-4.5, anthropic-sonnet-4.6, anthropic-haiku-4.5
     ##   Gemini: gemini-3.1-pro, gemini-3.0-pro, gemini-3.0-flash, gemini-2.5-pro,
     ##           gemini-2.5-flash, gemini-2.5-flash-lite
     ##
@@ -997,7 +1033,7 @@ config:
     ## @param config.jobs.maxJobsInExecutionPerJobType Concurrent Index v1 sync jobs, per type per project. Includes the file update job that creates one Parse job per file
     maxJobsInExecutionPerJobType: 10
     ## @param config.jobs.maxDocumentIngestionJobsInExecution Concurrent Index v1 document ingestion jobs per project
-    maxDocumentIngestionJobsInExecution: 1
+    maxDocumentIngestionJobsInExecution: 5
     ## @param config.jobs.maxIndexJobsInExecution Concurrent Index v1 jobs per index, across types
     maxIndexJobsInExecution: 100000
     ## @param config.jobs.includeJobErrorDetails Whether to always include job error details in API and the UI
@@ -1005,7 +1041,7 @@ config:
     ## @param config.jobs.defaultTransformDocumentTimeoutSeconds Default timeout in seconds for document transformation jobs
     defaultTransformDocumentTimeoutSeconds: "240"
     ## @param config.jobs.transformEmbeddingCharLimit Character limit for transform embedding operations
-    transformEmbeddingCharLimit: "11520000"
+    transformEmbeddingCharLimit: "10800000"
 
   ## @section LlamaParse Configuration
   # @schema additionalProperties: false
@@ -1109,7 +1145,7 @@ config:
   ## @section LlamaParse Models Configuration
   # @schema additionalProperties: false
   parseModels:
-    ## @param config.parseModels.allInOne Consolidate enabled parse model servers (OCR and Layout) into a single llamaParseModels Deployment
+    ## @param config.parseModels.allInOne Consolidate enabled parse model servers (OCR, Layout, and Form Field Detection) into a single llamaParseModels Deployment
     allInOne: false
     ## @param config.parseModels.gpu Enable GPU acceleration for the consolidated all-in-one model server (if false, uses CPU backend)
     gpu: false
@@ -1171,11 +1207,23 @@ config:
     # @schema additionalProperties: false
     jobCleanup:
       ## @param config.temporal.jobCleanup.image Image for the kubectl job cleanup hook
-      # Digest-pinned because this hook runs kubectl with its own ServiceAccount and
-      # `bitnami/kubectl` only publishes `latest`; Renovate moves the digest (and the README's
-      # copy). A mirrored registry path keeps the digest valid, since a pull-through cache
-      # serves the same manifest.
-      image: "bitnami/kubectl:latest@sha256:2e3118eead7cc4090a4a682f39b6532e8788955b3560e24694255d5bf6760e07"
+      # The upstream Kubernetes kubectl image (distroless: no shell, so the hook runs kubectl
+      # directly). Tag and digest pinned because this hook runs kubectl with its own
+      # ServiceAccount; Renovate moves both (and the README's copy). A mirrored registry path
+      # keeps the digest valid, since a mirror serves the same manifest. Any image with
+      # `kubectl` on its PATH works as an override.
+      image: "registry.k8s.io/kubectl:v1.36.8@sha256:77966e0fd3e051675279e947dd669df39ed9875f46ca4a0320a99e0d20c5f7e3"
+
+      ## @param config.temporal.jobCleanup.resources [object] Resource requests/limits for the cleanup hook's container
+      resources:
+        requests:
+          # @schema type: [string, number]
+          cpu: 20m
+          # @schema type: [string, number]
+          memory: 64Mi
+        limits:
+          # @schema type: [string, number]
+          memory: 256Mi
 
     ## Search Attributes Job
     # @schema additionalProperties: false
@@ -1184,7 +1232,18 @@ config:
       enabled: true
 
       ## @param config.temporal.searchAttributesJob.image Image for temporal admin tools
-      image: "docker.io/temporalio/admin-tools:1.31.2"
+      image: "docker.io/temporalio/admin-tools:1.32.3"
+
+      ## @param config.temporal.searchAttributesJob.resources [object] Resource requests/limits for the job's container
+      resources:
+        requests:
+          # @schema type: [string, number]
+          cpu: 50m
+          # @schema type: [string, number]
+          memory: 64Mi
+        limits:
+          # @schema type: [string, number]
+          memory: 256Mi
 
       ## config.temporal.searchAttributesJob.attributes: Search attributes to be created in Temporal
       ## Each attribute should have a name and type (Text, Keyword, Int, Double, Bool, Datetime, KeywordList)
@@ -1271,7 +1330,7 @@ frontend:
   annotations: {}
 
   ## @param frontend.image Frontend image
-  image: docker.io/llamaindex/llamacloud-frontend:0.14.0
+  image: docker.io/llamaindex/llamacloud-frontend:0.14.1
 
   ## @param frontend.imagePullPolicy Frontend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1415,7 +1474,7 @@ backend:
   annotations: {}
 
   ## @param backend.image Backend image
-  image: docker.io/llamaindex/llamacloud-backend:0.14.0
+  image: docker.io/llamaindex/llamacloud-backend:0.14.1
 
   ## @param backend.imagePullPolicy Backend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1587,7 +1646,7 @@ llamaParseOcr:
   annotations: {}
 
   ## @param llamaParseOcr.image LlamaParseOcr image
-  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.0
+  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.1
 
   ## @param llamaParseOcr.imagePullPolicy LlamaParseOcr image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1839,7 +1898,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParse.image temporal llamaparse image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.0
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.1
 
     ## @param temporalWorkloads.llamaParse.imagePullPolicy temporal llamaparse image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1919,7 +1978,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParseQuarantine.image temporal llamaparse quarantine image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.0
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.1
 
     ## @param temporalWorkloads.llamaParseQuarantine.imagePullPolicy temporal llamaparse quarantine image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1989,7 +2048,7 @@ temporalWorkloads:
       annotations: {}
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.image Frontend image
-      image: docker.io/llamaindex/llamacloud-backend:0.14.0
+      image: docker.io/llamaindex/llamacloud-backend:0.14.1
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.imagePullPolicy Frontend image pull policy
       # @schema enum: ["", Always, IfNotPresent, Never]

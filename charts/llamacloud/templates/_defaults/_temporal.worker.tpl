@@ -199,12 +199,8 @@ Parameters:
 {{- $reachable := and (ne (include "llamacloud.llamaAgents.url" .root) "") (ne (include "llamacloud.llamaAgents.enabled" .root) "") }}
 AGENT_CONTROL_PLANE_BACKUP_ENABLED: {{ and $reachable $backup | quote }}
 
-MAX_JOBS_IN_EXECUTION_PER_JOB_TYPE: {{ ((.root.Values.config).jobs).maxJobsInExecutionPerJobType | default 10 | quote }}
-MAX_INDEX_JOBS_IN_EXECUTION: {{ ((.root.Values.config).jobs).maxIndexJobsInExecution | default 100000 | quote }}
-MAX_DOCUMENT_INGESTION_JOBS_IN_EXECUTION: {{ ((.root.Values.config).jobs).maxDocumentIngestionJobsInExecution | default 1 | quote }}
 INCLUDE_JOB_ERROR_DETAILS: {{ ((.root.Values.config).jobs).includeJobErrorDetails | default "true" | quote }}
 DEFAULT_TRANSFORM_DOCUMENT_TIMEOUT_SECONDS: {{ ((.root.Values.config).jobs).defaultTransformDocumentTimeoutSeconds | default "240" | quote }}
-TRANSFORM_EMBEDDING_CHAR_LIMIT: {{ ((.root.Values.config).jobs).transformEmbeddingCharLimit | default "11520000" | quote }}
 {{- /* Job cleanup retention. A product whose deprecated retentionDays is set (an explicit 0
        included, which disables it) renders its legacy var. CLEANUP_RETENTION renders in
        common-config when jobCleanup.retention is set. With neither, a product gets its

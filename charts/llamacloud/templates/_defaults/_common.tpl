@@ -103,11 +103,15 @@ Parameters:
 {{- if and .component (has .component.prefix $creditRateConsumers) $creditRates }}
 {{-   $merged = set $merged "checksum/credit-rate-overrides" ($creditRates | toJson | sha256sum) }}
 {{- end }}
-{{- /* Parse workers read OCR_SERVER_URL and LAYOUT_EXTRACTION_V3_ENDPOINT from urls-config at container start, so consolidated endpoint changes restart them. */}}
+{{- /* Parse workers read OCR_SERVER_URL, LAYOUT_EXTRACTION_V3_ENDPOINT, and FFDETR_ENDPOINT from urls-config at container start, so consolidated endpoint changes restart them. */}}
 {{- if and .component (eq .component.prefix "llamacloud.component.temporal.llamaParse") (((.root.Values.config).parseModels).allInOne | default false) (not (include "llamacloud.managedInference.url" .root)) }}
 {{-   $ocrEnabled := ((((.root.Values.config).parseOcr).enabled) | default false) }}
 {{-   $layoutEnabled := ((((.root.Values.config).parseLayoutDetection).enabled) | default false) }}
+{{-   $ffdetrEnabled := ((((.root.Values.config).parseFormFieldDetection).enabled) | default false) }}
 {{-   $parseModelsConfig := dict "allInOne" true "ocrEnabled" $ocrEnabled "layoutEnabled" $layoutEnabled }}
+{{-   if $ffdetrEnabled }}
+{{-     $parseModelsConfig = set $parseModelsConfig "ffdetrEnabled" true }}
+{{-   end }}
 {{-   $merged = set $merged "checksum/parse-models" ($parseModelsConfig | toJson | sha256sum) }}
 {{- end }}
 {{- range $key, $value := $merged }}
@@ -181,15 +185,13 @@ Activated Components
 {{-   if (($.Values.config).parseLayoutDetection).enabled }}
 {{-     $activated = set $activated "llamaParseLayoutDetectionApi" (include "llamacloud.component.llamaParseLayoutDetectionApi" . | fromYaml) }}
 {{-   end }}
-{{- end }}
 {{- /* Form-field detection runs the FFDetr detector in-cluster, for deployments
-       with no Modal endpoint to call. Its own if, not another branch of the chain
-       above: it is orthogonal to layout detection and the two run together. Opt-in
-       because it is a GPU-class workload — an install that never sets the key
-       renders exactly what it rendered before the key existed, rather than gaining
-       a pod, a GPU request and a cost line on upgrade. */}}
-{{- if (($.Values.config).parseFormFieldDetection).enabled }}
-{{- $activated = set $activated "llamaParseFormFieldDetectionApi" (include "llamacloud.component.llamaParseFormFieldDetectionApi" . | fromYaml) }}
+       with no Modal endpoint to call. Opt-in because it is a GPU-class workload
+       when deployed standalone; consolidated into llamaParseModels when
+       config.parseModels.allInOne is true. */}}
+{{-   if (($.Values.config).parseFormFieldDetection).enabled }}
+{{-     $activated = set $activated "llamaParseFormFieldDetectionApi" (include "llamacloud.component.llamaParseFormFieldDetectionApi" . | fromYaml) }}
+{{-   end }}
 {{- end }}
 {{- end }}
 {{- /* Temporal workloads. Temporal is required: v1 and v2 parse both dispatch

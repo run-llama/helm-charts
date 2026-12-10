@@ -225,7 +225,37 @@ tests:
         path: .data.LAYOUT_IMAGE_SIZE
         value: "736"
 
-- it: should fail when config.parseModels.allInOne is true while both OCR and Layout are disabled
+- it: should point OCR, Layout, and FFDetr endpoints at llamacloud-parse-models when all three are enabled with config.parseModels.allInOne
+  set:
+    config:
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+        gpu: true
+      parseLayoutDetection:
+        enabled: true
+        gpu: true
+      parseFormFieldDetection:
+        enabled: true
+        gpu: true
+  template: ../templates/llamacloud/configmaps/urls.yaml
+  asserts:
+    - equal:
+        path: .data.OCR_SERVER_URL
+        value: "http://llamacloud-parse-models:80/ocr"
+    - equal:
+        path: .data.LAYOUT_EXTRACTION_V3_ENDPOINT
+        value: "http://llamacloud-parse-models:80"
+    - equal:
+        path: .data.FFDETR_ENDPOINT
+        value: "http://llamacloud-parse-models:80/ffdetr/predict"
+    - equal:
+        path: .data.FORM_BBOX_ATTRIBUTION
+        value: "model_overlay"
+
+- it: should fail when config.parseModels.allInOne is true while all absorbed parse models are disabled
   set:
     config:
       parseModels:
@@ -234,10 +264,12 @@ tests:
         enabled: false
       parseLayoutDetection:
         enabled: false
+      parseFormFieldDetection:
+        enabled: false
   template: ../templates/llamacloud/configmaps/urls.yaml
   asserts:
     - failedTemplate:
-        errorMessage: config.parseModels.allInOne requires config.parseOcr.enabled or config.parseLayoutDetection.enabled
+        errorMessage: config.parseModels.allInOne requires at least one of config.parseOcr.enabled, config.parseLayoutDetection.enabled, or config.parseFormFieldDetection.enabled
 
 - it: should fail when config.parseModels.gpu is false while an absorbed model has gpu true
   set:

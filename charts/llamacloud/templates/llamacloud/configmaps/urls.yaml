@@ -58,6 +58,8 @@ data:
   {{- if (((.Values.config).parseFormFieldDetection).enabled) }}
   {{- if $gateway }}
   FFDETR_MODAL_ENDPOINT: {{ printf "%s/ffdetr/predict" $gateway | quote }}
+  {{- else if $parseModelsAllInOne }}
+  FFDETR_ENDPOINT: {{ printf "http://%s:%d/ffdetr/predict" $parseModelsComponent.name ( "80" | int) | quote }}
   {{- else }}
   FFDETR_ENDPOINT: {{ printf "http://%s:%d" (include "llamacloud.component.llamaParseFormFieldDetectionApi" $ | fromYaml).name ( "80" | int) | quote }}
   {{- end }}

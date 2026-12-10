@@ -31,6 +31,11 @@ data:
 {{- if not (kindIs "invalid" (((.Values.config).jobs).maxConcurrentJobsPerProject)) }}
   PROJECT_MAX_CONCURRENCY: {{ ((.Values.config).jobs).maxConcurrentJobsPerProject | quote }}
 {{- end }}
+{{- $jobs := ((.Values.config).jobs) | default dict }}
+  MAX_JOBS_IN_EXECUTION_PER_JOB_TYPE: {{ ternary $jobs.maxJobsInExecutionPerJobType 10 (not (kindIs "invalid" $jobs.maxJobsInExecutionPerJobType)) | quote }}
+  MAX_INDEX_JOBS_IN_EXECUTION: {{ ternary $jobs.maxIndexJobsInExecution 100000 (not (kindIs "invalid" $jobs.maxIndexJobsInExecution)) | quote }}
+  MAX_DOCUMENT_INGESTION_JOBS_IN_EXECUTION: {{ ternary $jobs.maxDocumentIngestionJobsInExecution 5 (not (kindIs "invalid" $jobs.maxDocumentIngestionJobsInExecution)) | quote }}
+  TRANSFORM_EMBEDDING_CHAR_LIMIT: {{ $jobs.transformEmbeddingCharLimit | default "10800000" | quote }}
 {{- if not (kindIs "invalid" (((.Values.config).usageCaps).readFromRollup)) }}
   USAGE_CAP_READ_FROM_ROLLUP: {{ ((.Values.config).usageCaps).readFromRollup | quote }}
 {{- end }}

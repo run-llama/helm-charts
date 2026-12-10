@@ -14,7 +14,7 @@ capabilities:
     - monitoring.coreos.com/v1
 
 tests:
-- it: renders dedicated llamacloud-parse-models Deployment in GPU mode with ALL_IN_ONE_MODE=all
+- it: renders dedicated llamacloud-parse-models Deployment in GPU mode with ALL_IN_ONE_MODE=ocr,layout
   set: &base
     config:
       frontend:
@@ -79,7 +79,7 @@ tests:
         path: spec.template.spec.containers[0].env
         value:
           - name: ALL_IN_ONE_MODE
-            value: "all"
+            value: "ocr,layout"
     - contains:
         path: spec.template.spec.containers[0].envFrom
         content:
@@ -261,6 +261,28 @@ tests:
     llamaParseModels:
       extraEnvVariables:
         - name: ALL_IN_ONE_MODE
+          value: "ocr,layout"
+        - name: OCR_TRITON_INSTANCE_COUNT_PER_GPU
+          value: "4"
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.template.spec.containers[0].env
+        value:
+          - name: ALL_IN_ONE_MODE
+            value: "ocr,layout"
+          - name: OCR_TRITON_INSTANCE_COUNT_PER_GPU
+            value: "4"
+
+- it: accepts legacy ALL_IN_ONE_MODE=all in llamaParseModels.extraEnvVariables and normalizes to ocr,layout
+  set:
+    <<: *base
+    llamaParseModels:
+      extraEnvVariables:
+        - name: ALL_IN_ONE_MODE
           value: "all"
         - name: OCR_TRITON_INSTANCE_COUNT_PER_GPU
           value: "4"
@@ -273,7 +295,7 @@ tests:
         path: spec.template.spec.containers[0].env
         value:
           - name: ALL_IN_ONE_MODE
-            value: "all"
+            value: "ocr,layout"
           - name: OCR_TRITON_INSTANCE_COUNT_PER_GPU
             value: "4"
 
@@ -288,7 +310,7 @@ tests:
     - ../templates/llamacloud/deployment.yaml
   asserts:
     - failedTemplate:
-        errorPattern: "ALL_IN_ONE_MODE is derived from config\\.parseOcr\\.enabled and config\\.parseLayoutDetection\\.enabled"
+        errorPattern: "ALL_IN_ONE_MODE is derived from config\\.parseOcr\\.enabled, config\\.parseLayoutDetection\\.enabled, and config\\.parseFormFieldDetection\\.enabled"
 
 - it: fails when llamaParseModels.extraEnvVariables sets ALL_IN_ONE_MODE via valueFrom
   set:
@@ -304,7 +326,7 @@ tests:
     - ../templates/llamacloud/deployment.yaml
   asserts:
     - failedTemplate:
-        errorPattern: "ALL_IN_ONE_MODE is derived from config\\.parseOcr\\.enabled and config\\.parseLayoutDetection\\.enabled"
+        errorPattern: "ALL_IN_ONE_MODE is derived from config\\.parseOcr\\.enabled, config\\.parseLayoutDetection\\.enabled, and config\\.parseFormFieldDetection\\.enabled"
 
 - it: sets GODEBUG=fips140=on when fips.enabled is true
   set:
@@ -323,7 +345,147 @@ tests:
           value: fips140=on
         count: 1
 
-- it: keeps form-field detection standalone alongside parseModels.allInOne (including mixed GPU/CPU)
+- it: absorbs form-field detection into llamacloud-parse-models with ALL_IN_ONE_MODE=all and suppresses standalone deployment
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+        gpu: true
+      parseLayoutDetection:
+        enabled: true
+        gpu: true
+      parseFormFieldDetection:
+        enabled: true
+        gpu: true
+  template: ../templates/llamacloud/deployment.yaml
+  asserts:
+    - containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-parse-models
+        any: true
+    - not: true
+      containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-form-field-detection
+        any: true
+    - not: true
+      containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-ocr
+        any: true
+    - not: true
+      containsDocument:
+        kind: Deployment
+        apiVersion: apps/v1
+        name: llamacloud-layout
+        any: true
+
+- it: emits ALL_IN_ONE_MODE=all and default FFDetr score thresholds when all three models are enabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+        gpu: true
+      parseLayoutDetection:
+        enabled: true
+        gpu: true
+      parseFormFieldDetection:
+        enabled: true
+        gpu: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.template.spec.containers[0].env
+        value:
+          - name: ALL_IN_ONE_MODE
+            value: "all"
+          - name: FFDETR_TEXTBOX_MIN_SCORE
+            value: "0.35"
+          - name: FFDETR_SIGNATURE_MIN_SCORE
+            value: "0.35"
+          - name: FFDETR_CHOICE_MIN_SCORE
+            value: "0.30"
+
+- it: renders ALL_IN_ONE_MODE=ffdetr when only form-field detection is enabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: false
+      parseLayoutDetection:
+        enabled: false
+      parseFormFieldDetection:
+        enabled: true
+        gpu: false
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - equal:
+        path: spec.template.spec.containers[0].env
+        value:
+          - name: ALL_IN_ONE_MODE
+            value: "ffdetr"
+          - name: FFDETR_TEXTBOX_MIN_SCORE
+            value: "0.35"
+          - name: FFDETR_SIGNATURE_MIN_SCORE
+            value: "0.35"
+          - name: FFDETR_CHOICE_MIN_SCORE
+            value: "0.30"
+
+- it: renders ALL_IN_ONE_MODE=ocr,ffdetr when OCR and form-field detection are enabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+        gpu: true
+      parseLayoutDetection:
+        enabled: false
+      parseFormFieldDetection:
+        enabled: true
+        gpu: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-parse-models
+  asserts:
+    - contains:
+        path: spec.template.spec.containers[0].env
+        content:
+          name: ALL_IN_ONE_MODE
+          value: "ocr,ffdetr"
+
+- it: fails when parseModels.gpu is false while enabled parseFormFieldDetection.gpu is true
   set:
     <<: *base
     config:
@@ -341,18 +503,102 @@ tests:
       parseFormFieldDetection:
         enabled: true
         gpu: true
-  template: ../templates/llamacloud/deployment.yaml
+  templates:
+    - ../templates/llamacloud/deployment.yaml
   asserts:
-    - containsDocument:
-        kind: Deployment
-        apiVersion: apps/v1
-        name: llamacloud-parse-models
-        any: true
-    - containsDocument:
-        kind: Deployment
-        apiVersion: apps/v1
-        name: llamacloud-form-field-detection
-        any: true
+    - failedTemplate:
+        errorPattern: "config\\.parseModels\\.gpu is false"
+
+- it: changes Parse worker checksum/parse-models when form-field detection is absorbed
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+        gpu: true
+      parseLayoutDetection:
+        enabled: true
+        gpu: true
+      parseFormFieldDetection:
+        enabled: true
+        gpu: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - isNotEmpty:
+        path: spec.template.metadata.annotations["checksum/parse-models"]
+    - notEqual:
+        path: spec.template.metadata.annotations["checksum/parse-models"]
+        value: 7733e4487e40aa6054f318969c12bf09dfff87217155b52c7ef8d23cfc03bf61
+
+- it: fails when form-field detection is absorbed into a llamaParseModels pod with VLLM_API_KEY
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: true
+      parseOcr:
+        enabled: true
+        gpu: true
+      parseLayoutDetection:
+        enabled: true
+        gpu: true
+      parseFormFieldDetection:
+        enabled: true
+        gpu: true
+    llamaParseOcr:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: shared-secret
+    llamaParseLayoutDetectionApi:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: shared-secret
+    llamaParseModels:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: shared-secret
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "cannot absorb config\\.parseFormFieldDetection when VLLM_API_KEY is set"
+
+- it: fails when llamaParseModels sets VLLM_API_KEY directly with form-field detection enabled
+  set:
+    <<: *base
+    config:
+      frontend:
+        enabled: false
+      parseModels:
+        allInOne: true
+        gpu: false
+      parseOcr:
+        enabled: false
+      parseLayoutDetection:
+        enabled: false
+      parseFormFieldDetection:
+        enabled: true
+        gpu: false
+    llamaParseModels:
+      extraEnvVariables:
+        - name: VLLM_API_KEY
+          value: shared-secret
+  templates:
+    - ../templates/llamacloud/deployment.yaml
+  asserts:
+    - failedTemplate:
+        errorPattern: "cannot absorb config\\.parseFormFieldDetection when VLLM_API_KEY is set"
 
 - it: allows disabled model with stale gpu true when parseModels.gpu is false
   set:
@@ -380,7 +626,7 @@ tests:
           - name: ALL_IN_ONE_MODE
             value: "layout"
 
-- it: fails when neither OCR nor Layout is enabled
+- it: fails when no absorbed parse model is enabled
   set:
     <<: *base
     config:
@@ -392,11 +638,13 @@ tests:
         enabled: false
       parseLayoutDetection:
         enabled: false
+      parseFormFieldDetection:
+        enabled: false
   templates:
     - ../templates/llamacloud/deployment.yaml
   asserts:
     - failedTemplate:
-        errorMessage: config.parseModels.allInOne requires config.parseOcr.enabled or config.parseLayoutDetection.enabled
+        errorMessage: config.parseModels.allInOne requires at least one of config.parseOcr.enabled, config.parseLayoutDetection.enabled, or config.parseFormFieldDetection.enabled
 
 - it: fails when parseModels.gpu is false while enabled parseOcr.gpu is true
   set:

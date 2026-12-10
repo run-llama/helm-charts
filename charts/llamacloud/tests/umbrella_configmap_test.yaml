@@ -242,29 +242,20 @@ tests:
         path: .data.PREFERED_PREMIUM_MODE_MODEL
         value: openai-gpt-4o
 
-- it: temporal-jobs-worker ConfigMap renders the pipeline concurrency default
+- it: temporal-jobs-worker ConfigMap omits quota-backing job env vars now served by common-config
   template: ../templates/llamacloud/configmap.yaml
   documentSelector:
     path: metadata.name
     value: temporal-jobs-worker
   asserts:
-    - equal:
+    - notExists:
+        path: .data.MAX_JOBS_IN_EXECUTION_PER_JOB_TYPE
+    - notExists:
         path: .data.MAX_INDEX_JOBS_IN_EXECUTION
-        value: "100000"
-
-- it: temporal-jobs-worker ConfigMap applies the pipeline concurrency override
-  set:
-    config:
-      jobs:
-        maxIndexJobsInExecution: 4
-  template: ../templates/llamacloud/configmap.yaml
-  documentSelector:
-    path: metadata.name
-    value: temporal-jobs-worker
-  asserts:
-    - equal:
-        path: .data.MAX_INDEX_JOBS_IN_EXECUTION
-        value: "4"
+    - notExists:
+        path: .data.MAX_DOCUMENT_INGESTION_JOBS_IN_EXECUTION
+    - notExists:
+        path: .data.TRANSFORM_EMBEDDING_CHAR_LIMIT
 
 - it: fresh install keeps the previous per-product cleanup windows and no CLEANUP_RETENTION
   template: ../templates/llamacloud/configmap.yaml
