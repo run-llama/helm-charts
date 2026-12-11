@@ -193,3 +193,35 @@ tests:
         of: Deployment
     - notExists:
         path: .spec.template.spec.containers[0].env[?(@.name == "OCRIA_CAPACITY_RETRY_BUDGET_MS")]
+
+- it: keeps the parse startup probe's 330s window and applies readiness probe overrides
+  set:
+    temporalWorkloads.llamaParse.startupProbe.initialDelaySeconds: 0
+    temporalWorkloads.llamaParse.startupProbe.periodSeconds: 2
+    temporalWorkloads.llamaParse.readinessProbe.initialDelaySeconds: 0
+    temporalWorkloads.llamaParse.readinessProbe.periodSeconds: 2
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - equal:
+        path: .spec.template.spec.containers[0].startupProbe
+        value:
+          httpGet:
+            path: /healthcheck
+            port: http
+          initialDelaySeconds: 0
+          periodSeconds: 2
+          timeoutSeconds: 5
+          failureThreshold: 165
+    - equal:
+        path: .spec.template.spec.containers[0].readinessProbe
+        value:
+          httpGet:
+            path: /healthcheck
+            port: http
+          initialDelaySeconds: 0
+          periodSeconds: 2
+          timeoutSeconds: 5
+          failureThreshold: 10

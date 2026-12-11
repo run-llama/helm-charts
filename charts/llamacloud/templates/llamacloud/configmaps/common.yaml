@@ -27,6 +27,7 @@ data:
   ## The switch picks which semaphore admits a job. The limits are quota
   ## defaults and render either way, since they mean nothing until this is on.
   JOB_SEMAPHORE_MODE: "v2"
+  INDEX_V1_ADMISSION_ENABLED: "true"
 {{- end }}
 {{- if not (kindIs "invalid" (((.Values.config).jobs).maxConcurrentJobsPerProject)) }}
   PROJECT_MAX_CONCURRENCY: {{ ((.Values.config).jobs).maxConcurrentJobsPerProject | quote }}

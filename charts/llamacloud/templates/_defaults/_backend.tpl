@@ -57,8 +57,8 @@ Backend Readiness Probe.
 httpGet:
   path: /api/health
   port: http
-initialDelaySeconds: {{ .component.readinessProbe.initialDelaySeconds }}
-periodSeconds: 10
+initialDelaySeconds: {{ dig "readinessProbe" "initialDelaySeconds" 30 .component }}
+periodSeconds: {{ dig "readinessProbe" "periodSeconds" 10 .component }}
 timeoutSeconds: 5
 failureThreshold: 30
 {{- end }}

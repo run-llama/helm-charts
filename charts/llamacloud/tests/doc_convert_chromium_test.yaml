@@ -1,0 +1,139 @@
+suite: doc-convert-chromium-tests
+
+templates:
+- ../templates/doc-convert-chromium.yaml
+- ../templates/llamacloud/deployment.yaml
+
+release:
+  name: test-release
+  namespace: test-namespace
+
+capabilities:
+  majorVersion: 1
+  minorVersion: 31
+  apiVersions:
+    - apps/v1
+    - v1
+    - networking.k8s.io/v1
+
+chart:
+  appVersion: 0.0.0
+
+tests:
+- it: renders Deployment, Service, and NetworkPolicy with TCP-only public egress when enabled
+  set:
+    docConvert.chromium.enabled: true
+    docConvert.chromium.image: registry.example.com/llamacloud-doc-convert:1.0.0
+  template: ../templates/doc-convert-chromium.yaml
+  asserts:
+    - hasDocuments:
+        count: 3
+    - documentIndex: 0
+      isKind:
+        of: Deployment
+    - documentIndex: 0
+      equal:
+        path: .spec.template.spec.containers[0].image
+        value: registry.example.com/llamacloud-doc-convert:1.0.0
+    - documentIndex: 1
+      isKind:
+        of: Service
+    - documentIndex: 2
+      isKind:
+        of: NetworkPolicy
+    - documentIndex: 2
+      equal:
+        path: .spec.ingress[0].from[0].podSelector.matchLabels["llamacloud.llamaindex.ai/doc-convert-client"]
+        value: "true"
+    - documentIndex: 2
+      equal:
+        path: .spec.egress[0].ports
+        value:
+          - port: 53
+            protocol: UDP
+          - port: 53
+            protocol: TCP
+    - documentIndex: 2
+      equal:
+        path: .spec.egress[1].to[0].ipBlock
+        value:
+          cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 127.0.0.0/8
+    - documentIndex: 2
+      equal:
+        path: .spec.egress[1].ports
+        value:
+          - protocol: TCP
+
+- it: adds doc-convert client label and URL env to Parse deployments when enabled
+  set:
+    docConvert.chromium.enabled: true
+    docConvert.chromium.image: registry.example.com/llamacloud-doc-convert:1.0.0
+    config.parse.quarantineWorkerEnabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - equal:
+        path: .spec.template.metadata.labels["llamacloud.llamaindex.ai/doc-convert-client"]
+        value: "true"
+    - notExists:
+        path: .spec.selector.matchLabels["llamacloud.llamaindex.ai/doc-convert-client"]
+    - contains:
+        path: .spec.template.spec.containers[0].env
+        content:
+          name: PARSE_DOC_CONVERT_CHROMIUM_URL
+          value: http://doc-convert-chromium:8080
+
+- it: adds doc-convert client label and URL env to the quarantine Parse deployment when enabled
+  set:
+    docConvert.chromium.enabled: true
+    docConvert.chromium.image: registry.example.com/llamacloud-doc-convert:1.0.0
+    config.parse.quarantineWorkerEnabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse-quarantine
+  asserts:
+    - equal:
+        path: .spec.template.metadata.labels["llamacloud.llamaindex.ai/doc-convert-client"]
+        value: "true"
+    - notExists:
+        path: .spec.selector.matchLabels["llamacloud.llamaindex.ai/doc-convert-client"]
+    - contains:
+        path: .spec.template.spec.containers[0].env
+        content:
+          name: PARSE_DOC_CONVERT_CHROMIUM_URL
+          value: http://doc-convert-chromium:8080
+
+- it: renders nothing for doc-convert-chromium when disabled
+  template: ../templates/doc-convert-chromium.yaml
+  asserts:
+    - hasDocuments:
+        count: 0
+
+- it: omits doc-convert client label and URL env from Parse when disabled
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - notExists:
+        path: .spec.template.metadata.labels["llamacloud.llamaindex.ai/doc-convert-client"]
+    - notContains:
+        path: .spec.template.spec.containers[0].env
+        content:
+          name: PARSE_DOC_CONVERT_CHROMIUM_URL
+        any: true
+    - contains:
+        path: .spec.template.spec.containers[0].env
+        content:
+          name: PORT
+          value: "8003"

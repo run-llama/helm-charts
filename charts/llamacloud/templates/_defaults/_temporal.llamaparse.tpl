@@ -29,6 +29,7 @@ Temporal Parse Component Settings.
      its Temporal attempts and failed. */}}
 {{- $component = set $component "terminationGracePeriodSeconds" ( (($.Values.temporalWorkloads).llamaParse).terminationGracePeriodSeconds | default 960 ) }}
 {{- $component = set $component "usesS3" "true" }}
+{{- $component = set $component "docConvertClient" true }}
 {{- $component | toYaml }}
 {{- end }}
 
@@ -65,6 +66,7 @@ llamacloud.components in _common.tpl.
 {{/* Same drain semantics as llamaParse above — see that block. */}}
 {{- $component = set $component "terminationGracePeriodSeconds" ( (($.Values.temporalWorkloads).llamaParseQuarantine).terminationGracePeriodSeconds | default 960 ) }}
 {{- $component = set $component "usesS3" "true" }}
+{{- $component = set $component "docConvertClient" true }}
 {{- $component | toYaml }}
 {{- end }}
 
@@ -114,8 +116,8 @@ Temporal Parse Readiness Probe.
 httpGet:
   path: /healthcheck
   port: http
-initialDelaySeconds: 30
-periodSeconds: 30
+initialDelaySeconds: {{ dig "readinessProbe" "initialDelaySeconds" 30 .component }}
+periodSeconds: {{ dig "readinessProbe" "periodSeconds" 30 .component }}
 timeoutSeconds: 5
 failureThreshold: 10
 {{- end }}
@@ -124,13 +126,7 @@ failureThreshold: 10
 Temporal Parse Startup Probe.
 */}}
 {{ define "llamacloud.component.temporal.llamaParse.startupProbe" }}
-httpGet:
-  path: /healthcheck
-  port: http
-initialDelaySeconds: 30
-periodSeconds: 30
-timeoutSeconds: 5
-failureThreshold: 10
+{{- include "llamacloud.httpStartupProbe" (dict "path" "/healthcheck" "initialDelaySeconds" (dig "startupProbe" "initialDelaySeconds" 30 .component) "periodSeconds" (dig "startupProbe" "periodSeconds" 30 .component) "windowSeconds" 330) }}
 {{- end }}
 
 {{/*
@@ -146,6 +142,10 @@ Parameters:
 - root: $
 */}}
 {{ define "llamacloud.component.temporal.llamaParse.env" }}
+{{- if .root.Values.docConvert.chromium.enabled }}
+- name: PARSE_DOC_CONVERT_CHROMIUM_URL
+  value: "http://doc-convert-chromium:8080"
+{{- end }}
 {{- if (.component).workerRole }}
 - name: PARSE_WORKER_ROLE
   value: {{ (.component).workerRole | quote }}

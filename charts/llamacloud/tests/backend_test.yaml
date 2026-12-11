@@ -477,3 +477,21 @@ tests:
     - equal:
         path: .spec.template.spec.containers[0].startupProbe.failureThreshold
         value: 68
+
+- it: applies configurable readinessProbe delay and period
+  documentIndex: 0
+  set:
+    backend.readinessProbe.initialDelaySeconds: 0
+    backend.readinessProbe.periodSeconds: 2
+  template: ../templates/llamacloud/deployment.yaml
+  asserts:
+    - equal:
+        path: .spec.template.spec.containers[0].readinessProbe
+        value:
+          httpGet:
+            path: /api/health
+            port: http
+          initialDelaySeconds: 0
+          periodSeconds: 2
+          timeoutSeconds: 5
+          failureThreshold: 30

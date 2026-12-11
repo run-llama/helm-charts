@@ -439,6 +439,10 @@ bifrost:
 ## Only used when bifrost.deploy is true. See the upstream chart for the full set of
 ## supported values: https://github.com/maximhq/bifrost/tree/main/helm-charts/bifrost
 bifrost-subchart:
+  rbac:
+    licenseCheck:
+      ## @param bifrost-subchart.rbac.licenseCheck.create Render the chart's cluster-wide license-check ClusterRole (Bifrost Enterprise only). Off: the OSS image needs no cluster-scoped RBAC.
+      create: false
   image:
     ## @param bifrost-subchart.image.tag Bifrost container image tag. Pinned independently of the upstream chart appVersion. Override to use a different Bifrost release.
     tag: "v2.8.0"
@@ -1054,8 +1058,8 @@ config:
     preferedPremiumModel: ""
     ## @param config.parse.quarantineWorkerEnabled Deploy a dedicated LlamaParse quarantine worker (isolated poison-document lane). Off by default; nothing dispatches to its task queue unless the quarantine re-dispatch is also enabled.
     quarantineWorkerEnabled: false
-    ## @param config.parse.ocrLanguageDetectionEnabled Detect each page's script and run the matching OCR language model for Fast, Cost Effective and Agentic jobs with OCR on that set no language. Off by default.
-    ocrLanguageDetectionEnabled: false
+    ## @param config.parse.ocrLanguageDetectionEnabled Detect each page's script and run the matching OCR language model for Fast, Cost Effective and Agentic jobs with OCR on that set no language. On by default; set `false` to read every page in the job's language.
+    ocrLanguageDetectionEnabled: true
     ## @param config.parse.multiActivityWorkflowEnabled Run Parse jobs with per-project page concurrency limits configured under `config.parse.pageSemaphore`. Off by default.
     multiActivityWorkflowEnabled: false
     ## @param config.parse.pageSemaphore Per-project and optional shared page concurrency limits for `cost_effective`, `agentic`, and `agentic_plus` (applies when `config.parse.multiActivityWorkflowEnabled` is `true`). Supports `floor`, `limit`, `scale_up_pages_per_min`, `target_utilization`, `measurement_window_seconds`, `global_floor`, `global_limit`, `global_scale_up_ratio_per_min`, and `global_scale_up_pages_per_min`. Omitted keys use built-in defaults.
@@ -1308,6 +1312,41 @@ commonAnnotations: {}
 ## @param imagePullSecrets Image pull secrets to use for the images string list
 imagePullSecrets: []
 
+## @skip docConvert
+# Experimental isolated Chromium rendering service. Off by default; self-hosted
+# installs that opt in must supply docConvert.chromium.image explicitly. The
+# service ignores HTTP_PROXY_URL and always blocks private and loopback targets,
+# so leave it off for installs that parse URLs through a proxy or private network.
+# @schema additionalProperties: false
+docConvert:
+  # @schema additionalProperties: false
+  chromium:
+    enabled: false
+    # Full container image reference. Required when enabled.
+    image: ""
+    # @schema enum: [Always, IfNotPresent, Never]
+    imagePullPolicy: IfNotPresent
+    # Maximum size of the Chromium pod's /tmp volume.
+    tmpSizeLimit: 4Gi
+    # Number of Chromium pods. Each pod renders maxConcurrency pages at a time.
+    # @schema minimum: 1
+    replicas: 1
+    # Maximum concurrent renders per Chromium pod.
+    # @schema minimum: 1
+    maxConcurrency: 1
+    # CPU and memory requests and limits for Chromium.
+    resources:
+      requests:
+        cpu: 500m
+        memory: 512Mi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+    # @schema additionalProperties: false
+    networkPolicy:
+      # Additional DNS destinations (e.g. node-local DNS and DNS Service ClusterIP).
+      dnsCidrs: []
+
 ## @param extraObjects
 ## -- Extra kubernetes objects to deploy (value evaluated as a template)
 extraObjects: []
@@ -1330,7 +1369,7 @@ frontend:
   annotations: {}
 
   ## @param frontend.image Frontend image
-  image: docker.io/llamaindex/llamacloud-frontend:0.14.1
+  image: docker.io/llamaindex/llamacloud-frontend:0.14.2
 
   ## @param frontend.imagePullPolicy Frontend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1366,6 +1405,24 @@ frontend:
   ## @param frontend.resources Set container requests and limits for different resources like CPU or memory (essential for production workloads)
   ## Ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
   resources: {}
+
+  # @schema additionalProperties: false
+  startupProbe:
+    ## @param frontend.startupProbe.initialDelaySeconds Seconds after container start before the first startup check
+    # @schema minimum: 0
+    initialDelaySeconds: 30
+    ## @param frontend.startupProbe.periodSeconds Seconds between startup checks. The chart sets failureThreshold so the pod gets 480s to start.
+    # @schema minimum: 1
+    periodSeconds: 15
+
+  # @schema additionalProperties: false
+  readinessProbe:
+    ## @param frontend.readinessProbe.initialDelaySeconds Seconds after container start before the first readiness check
+    # @schema minimum: 0
+    initialDelaySeconds: 30
+    ## @param frontend.readinessProbe.periodSeconds Seconds between readiness checks
+    # @schema minimum: 1
+    periodSeconds: 10
 
   ## @param frontend.extraEnvVariables Extra environment variables to add to Frontend pods
   ## Example:
@@ -1474,7 +1531,7 @@ backend:
   annotations: {}
 
   ## @param backend.image Backend image
-  image: docker.io/llamaindex/llamacloud-backend:0.14.1
+  image: docker.io/llamaindex/llamacloud-backend:0.14.2
 
   ## @param backend.imagePullPolicy Backend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1525,6 +1582,9 @@ backend:
     ## @param backend.readinessProbe.initialDelaySeconds Seconds after container start before the first readiness check
     # @schema minimum: 0
     initialDelaySeconds: 30
+    ## @param backend.readinessProbe.periodSeconds Seconds between readiness checks
+    # @schema minimum: 1
+    periodSeconds: 10
 
   ## @param backend.extraEnvVariables Extra environment variables to add to Backend pods
   ## Example:
@@ -1646,7 +1706,7 @@ llamaParseOcr:
   annotations: {}
 
   ## @param llamaParseOcr.image LlamaParseOcr image
-  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.1
+  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.2
 
   ## @param llamaParseOcr.imagePullPolicy LlamaParseOcr image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1898,7 +1958,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParse.image temporal llamaparse image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.1
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.2
 
     ## @param temporalWorkloads.llamaParse.imagePullPolicy temporal llamaparse image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1934,6 +1994,24 @@ temporalWorkloads:
     ## @param temporalWorkloads.llamaParse.resources Set container requests and limits for different resources like CPU or memory (essential for production workloads)
     ## Ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
     resources: {}
+
+    # @schema additionalProperties: false
+    startupProbe:
+      ## @param temporalWorkloads.llamaParse.startupProbe.initialDelaySeconds Seconds after container start before the first startup check
+      # @schema minimum: 0
+      initialDelaySeconds: 30
+      ## @param temporalWorkloads.llamaParse.startupProbe.periodSeconds Seconds between startup checks. The chart sets failureThreshold so the pod gets 330s to start.
+      # @schema minimum: 1
+      periodSeconds: 30
+
+    # @schema additionalProperties: false
+    readinessProbe:
+      ## @param temporalWorkloads.llamaParse.readinessProbe.initialDelaySeconds Seconds after container start before the first readiness check
+      # @schema minimum: 0
+      initialDelaySeconds: 30
+      ## @param temporalWorkloads.llamaParse.readinessProbe.periodSeconds Seconds between readiness checks
+      # @schema minimum: 1
+      periodSeconds: 30
 
     ## @param temporalWorkloads.llamaParse.extraEnvVariables Extra environment variables to add to temporal llamaparse pods
     ## Example:
@@ -1978,7 +2056,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParseQuarantine.image temporal llamaparse quarantine image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.1
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.2
 
     ## @param temporalWorkloads.llamaParseQuarantine.imagePullPolicy temporal llamaparse quarantine image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -2015,6 +2093,24 @@ temporalWorkloads:
     ## Ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
     resources: {}
 
+    # @schema additionalProperties: false
+    startupProbe:
+      ## @param temporalWorkloads.llamaParseQuarantine.startupProbe.initialDelaySeconds Seconds after container start before the first startup check
+      # @schema minimum: 0
+      initialDelaySeconds: 30
+      ## @param temporalWorkloads.llamaParseQuarantine.startupProbe.periodSeconds Seconds between startup checks. The chart sets failureThreshold so the pod gets 330s to start.
+      # @schema minimum: 1
+      periodSeconds: 30
+
+    # @schema additionalProperties: false
+    readinessProbe:
+      ## @param temporalWorkloads.llamaParseQuarantine.readinessProbe.initialDelaySeconds Seconds after container start before the first readiness check
+      # @schema minimum: 0
+      initialDelaySeconds: 30
+      ## @param temporalWorkloads.llamaParseQuarantine.readinessProbe.periodSeconds Seconds between readiness checks
+      # @schema minimum: 1
+      periodSeconds: 30
+
     ## @param temporalWorkloads.llamaParseQuarantine.extraEnvVariables Extra environment variables to add to temporal llamaparse quarantine pods
     ## Example:
     ## extraEnvVars:
@@ -2048,7 +2144,7 @@ temporalWorkloads:
       annotations: {}
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.image Frontend image
-      image: docker.io/llamaindex/llamacloud-backend:0.14.1
+      image: docker.io/llamaindex/llamacloud-backend:0.14.2
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.imagePullPolicy Frontend image pull policy
       # @schema enum: ["", Always, IfNotPresent, Never]
@@ -2102,6 +2198,9 @@ temporalWorkloads:
         ## @param temporalWorkloads.workers.temporal-jobs-worker.readinessProbe.initialDelaySeconds Seconds after container start before the first readiness check
         # @schema minimum: 0
         initialDelaySeconds: 30
+        ## @param temporalWorkloads.workers.temporal-jobs-worker.readinessProbe.periodSeconds Seconds between readiness checks
+        # @schema minimum: 1
+        periodSeconds: 15
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.extraEnvVariables Extra environment variables to add to temporal-jobs-worker pods
       ## Example:

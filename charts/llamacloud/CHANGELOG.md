@@ -1,9 +1,21 @@
 # CHANGELOG
 
+## [0.14.3] - Unreleased
+
+### Parse
+- **[Improvement]** OCR language detection (`config.parse.ocrLanguageDetectionEnabled`) is now on by default. Fast, Cost Effective and Agentic jobs with OCR on that set no language detect each page's script and read it with the matching OCR language model, so non-Latin scans no longer need a language set. Set `config.parse.ocrLanguageDetectionEnabled: false` to keep reading every page in the job's language.
+
+## [0.14.2] - 2026-12-11
+
+### Platform
+- **[Security]** Security updates
+- **[Improvement]** Startup and readiness probe timings are now configurable under `frontend`, `backend`, `temporalWorkloads.llamaParse`, `temporalWorkloads.llamaParseQuarantine`, and `temporalWorkloads.workers.temporal-jobs-worker` (`startupProbe` / `readinessProbe` `initialDelaySeconds` and `periodSeconds`; defaults unchanged).
+
 ## [0.14.1] - 2026-12-10
 
 ### Platform
 - **[Security]** Security updates
+- **[Improvement]** The Bifrost subchart moves from chart `2.1.52` to `2.1.53` (image unchanged). The new chart's cluster-wide license-check ClusterRole is off (`bifrost-subchart.rbac.licenseCheck.create: false`); it only serves Bifrost Enterprise licenses.
 - **[Improvement]** Upgraded the bundled Temporal subchart to `~1.9.0` (Temporal server and admin-tools `1.32.3`, Web UI `2.59.0`, with no PostgreSQL schema changes). If your values pin `temporal-subchart.server.image.tag` or `temporal-subchart.admintools.image.tag`, update them to `1.32.3`.
 - **[Improvement]** Added default CPU and memory requests to the Temporal hook Jobs and `helm test` pod. Override with `config.temporal.searchAttributesJob.resources`, `config.temporal.jobCleanup.resources`, `temporal-subchart.schema.resources`, and `temporal-subchart.test.resources`.
 - **[Improvement]** The pre-upgrade Temporal cleanup hook now uses `registry.k8s.io/kubectl:v1.36.8` (digest-pinned, non-root) instead of `bitnami/kubectl`. If you mirror images, mirror `registry.k8s.io/kubectl` and point `config.temporal.jobCleanup.image` at it.

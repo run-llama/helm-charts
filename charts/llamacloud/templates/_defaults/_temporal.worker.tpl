@@ -79,7 +79,7 @@ httpGet:
   path: /healthcheck
   port: http
 initialDelaySeconds: {{ dig "readinessProbe" "initialDelaySeconds" 30 .component }}
-periodSeconds: 15
+periodSeconds: {{ dig "readinessProbe" "periodSeconds" 15 .component }}
 timeoutSeconds: 5
 failureThreshold: 30
 {{- end }}

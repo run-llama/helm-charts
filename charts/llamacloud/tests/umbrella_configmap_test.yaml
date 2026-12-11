@@ -212,13 +212,13 @@ tests:
         value: "true"
     - equal:
         path: .data.OCR_LANGUAGE_DETECTION_ENABLED
-        value: "false"
+        value: "true"
 
-- it: temporal Parse ConfigMap turns OCR language detection on when set
+- it: temporal Parse ConfigMap turns OCR language detection off when set
   set:
     config:
       parse:
-        ocrLanguageDetectionEnabled: true
+        ocrLanguageDetectionEnabled: false
   template: ../templates/llamacloud/configmap.yaml
   documentSelector:
     path: metadata.name
@@ -226,7 +226,7 @@ tests:
   asserts:
     - equal:
         path: .data.OCR_LANGUAGE_DETECTION_ENABLED
-        value: "true"
+        value: "false"
 
 - it: temporal Parse ConfigMap exposes PREFERED_PREMIUM_MODE_MODEL when set
   set:

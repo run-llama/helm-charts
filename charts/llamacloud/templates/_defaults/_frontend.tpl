@@ -53,8 +53,8 @@ Frontend Readiness Probe.
 httpGet:
   path: /api/healthz
   port: http
-initialDelaySeconds: 30
-periodSeconds: 10
+initialDelaySeconds: {{ dig "readinessProbe" "initialDelaySeconds" 30 .component }}
+periodSeconds: {{ dig "readinessProbe" "periodSeconds" 10 .component }}
 timeoutSeconds: 5
 failureThreshold: 30
 {{- end }}
@@ -63,13 +63,7 @@ failureThreshold: 30
 Frontend Startup Probe.
 */}}
 {{ define "llamacloud.component.frontend.startupProbe" }}
-httpGet:
-  path: /api/healthz
-  port: http
-initialDelaySeconds: 30
-periodSeconds: 15
-timeoutSeconds: 5
-failureThreshold: 30
+{{- include "llamacloud.httpStartupProbe" (dict "path" "/api/healthz" "initialDelaySeconds" (dig "startupProbe" "initialDelaySeconds" 30 .component) "periodSeconds" (dig "startupProbe" "periodSeconds" 15 .component)) }}
 {{- end }}
 
 {{/*
