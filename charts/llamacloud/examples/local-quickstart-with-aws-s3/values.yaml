@@ -178,14 +178,14 @@ config:
     enabled: true
 
 frontend:
-  image: docker.io/llamaindex/llamacloud-frontend:0.14.1
+  image: docker.io/llamaindex/llamacloud-frontend:0.14.2
   resources:
     requests:
       cpu: "250m"
       memory: "256Mi"
 
 backend:
-  image: docker.io/llamaindex/llamacloud-backend:0.14.1
+  image: docker.io/llamaindex/llamacloud-backend:0.14.2
   resources: 
     requests:
       cpu: "250m"
@@ -197,7 +197,7 @@ backend:
     value: "<REPLACE>"
 
 llamaParseOcr:
-  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.1
+  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.2
   resources:
     requests:
       cpu: "250m"
@@ -221,7 +221,7 @@ llamaParseLayoutDetectionApi:
 
 temporalWorkloads:
   llamaParse:
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.1
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.2
     resources:
       requests:
         cpu: "250m"
@@ -234,7 +234,7 @@ temporalWorkloads:
 
   workers:
     temporal-jobs-worker:
-      image: docker.io/llamaindex/llamacloud-backend:0.14.1
+      image: docker.io/llamaindex/llamacloud-backend:0.14.2
       imagePullPolicy: IfNotPresent
       resources:
         requests:

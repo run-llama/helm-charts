@@ -41,6 +41,7 @@ tests:
       temporalWorkloads.workers.temporal-jobs-worker.startupProbe.initialDelaySeconds: 0
       temporalWorkloads.workers.temporal-jobs-worker.startupProbe.periodSeconds: 2
       temporalWorkloads.workers.temporal-jobs-worker.readinessProbe.initialDelaySeconds: 0
+      temporalWorkloads.workers.temporal-jobs-worker.readinessProbe.periodSeconds: 2
     template: ../templates/llamacloud/deployment.yaml
     documentSelector:
       path: metadata.name
@@ -59,6 +60,9 @@ tests:
       - equal:
           path: .spec.template.spec.containers[0].readinessProbe.initialDelaySeconds
           value: 0
+      - equal:
+          path: .spec.template.spec.containers[0].readinessProbe.periodSeconds
+          value: 2
 
   - it: gives a worker with no probe values the default 30s delay and 15s period
     set:
@@ -81,3 +85,6 @@ tests:
       - equal:
           path: .spec.template.spec.containers[0].readinessProbe.initialDelaySeconds
           value: 30
+      - equal:
+          path: .spec.template.spec.containers[0].readinessProbe.periodSeconds
+          value: 15

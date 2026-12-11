@@ -18,21 +18,23 @@ app.kubernetes.io/name: {{ .name | quote }}
 
 {{/*
 HTTP startup probe. failureThreshold is rounded up so the pod always gets at least
-480s to start, whatever the delay and period.
+windowSeconds (default 480s) to start, whatever the delay and period.
 
 Parameters:
 - path: The health check path
 - initialDelaySeconds: Seconds after container start before the first check
 - periodSeconds: Seconds between checks
+- windowSeconds: Optional startup budget in seconds (defaults to 480)
 */}}
 {{ define "llamacloud.httpStartupProbe" }}
+{{- $windowSeconds := .windowSeconds | default 480 }}
 httpGet:
   path: {{ .path }}
   port: http
 initialDelaySeconds: {{ .initialDelaySeconds }}
 periodSeconds: {{ .periodSeconds }}
 timeoutSeconds: 5
-failureThreshold: {{ max 1 (div (add (sub 480 .initialDelaySeconds) .periodSeconds -1) .periodSeconds) }}
+failureThreshold: {{ max 1 (div (add (sub $windowSeconds .initialDelaySeconds) .periodSeconds -1) .periodSeconds) }}
 {{- end }}
 
 {{/*

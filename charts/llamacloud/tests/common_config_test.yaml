@@ -109,6 +109,8 @@ tests:
   asserts:
     - notExists:
         path: .data.JOB_SEMAPHORE_MODE
+    - notExists:
+        path: .data.INDEX_V1_ADMISSION_ENABLED
     - equal:
         path: .data.PROJECT_MAX_CONCURRENCY
         value: "100"
@@ -123,6 +125,9 @@ tests:
     - equal:
         path: .data.JOB_SEMAPHORE_MODE
         value: "v2"
+    - equal:
+        path: .data.INDEX_V1_ADMISSION_ENABLED
+        value: "true"
     - equal:
         path: .data.PROJECT_MAX_CONCURRENCY
         value: "100"
@@ -141,6 +146,9 @@ tests:
     - equal:
         path: .data.JOB_SEMAPHORE_MODE
         value: "v2"
+    - equal:
+        path: .data.INDEX_V1_ADMISSION_ENABLED
+        value: "true"
 
 - it: leaves the spend read on the rollup by default
   template: ../templates/llamacloud/configmaps/common.yaml

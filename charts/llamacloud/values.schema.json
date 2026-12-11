@@ -47,6 +47,10 @@
                         "initialDelaySeconds": {
                             "type": "integer",
                             "minimum": 0
+                        },
+                        "periodSeconds": {
+                            "type": "integer",
+                            "minimum": 1
                         }
                     },
                     "additionalProperties": false
@@ -140,6 +144,19 @@
                     "properties": {
                         "tag": {
                             "type": "string"
+                        }
+                    }
+                },
+                "rbac": {
+                    "type": "object",
+                    "properties": {
+                        "licenseCheck": {
+                            "type": "object",
+                            "properties": {
+                                "create": {
+                                    "type": "boolean"
+                                }
+                            }
                         }
                     }
                 }
@@ -1224,6 +1241,79 @@
             },
             "additionalProperties": false
         },
+        "docConvert": {
+            "type": "object",
+            "properties": {
+                "chromium": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean"
+                        },
+                        "image": {
+                            "type": "string"
+                        },
+                        "imagePullPolicy": {
+                            "type": "string",
+                            "enum": [
+                                "Always",
+                                "IfNotPresent",
+                                "Never"
+                            ]
+                        },
+                        "maxConcurrency": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "networkPolicy": {
+                            "type": "object",
+                            "properties": {
+                                "dnsCidrs": {
+                                    "type": "array"
+                                }
+                            },
+                            "additionalProperties": false
+                        },
+                        "replicas": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "resources": {
+                            "type": "object",
+                            "properties": {
+                                "limits": {
+                                    "type": "object",
+                                    "properties": {
+                                        "cpu": {
+                                            "type": "string"
+                                        },
+                                        "memory": {
+                                            "type": "string"
+                                        }
+                                    }
+                                },
+                                "requests": {
+                                    "type": "object",
+                                    "properties": {
+                                        "cpu": {
+                                            "type": "string"
+                                        },
+                                        "memory": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "tmpSizeLimit": {
+                            "type": "string"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
         "extraObjects": {
             "type": "array"
         },
@@ -1275,6 +1365,20 @@
                 "podSecurityContext": {
                     "type": "object"
                 },
+                "readinessProbe": {
+                    "type": "object",
+                    "properties": {
+                        "initialDelaySeconds": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "periodSeconds": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "additionalProperties": false
+                },
                 "replicas": {
                     "type": [
                         "integer",
@@ -1290,6 +1394,20 @@
                 },
                 "serviceAccountAnnotations": {
                     "type": "object"
+                },
+                "startupProbe": {
+                    "type": "object",
+                    "properties": {
+                        "initialDelaySeconds": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "periodSeconds": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "additionalProperties": false
                 },
                 "tolerations": {
                     "type": "array"
@@ -2666,6 +2784,20 @@
                         "podSecurityContext": {
                             "type": "object"
                         },
+                        "readinessProbe": {
+                            "type": "object",
+                            "properties": {
+                                "initialDelaySeconds": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "periodSeconds": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                }
+                            },
+                            "additionalProperties": false
+                        },
                         "replicas": {
                             "type": [
                                 "integer",
@@ -2681,6 +2813,20 @@
                         },
                         "serviceAccountAnnotations": {
                             "type": "object"
+                        },
+                        "startupProbe": {
+                            "type": "object",
+                            "properties": {
+                                "initialDelaySeconds": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "periodSeconds": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                }
+                            },
+                            "additionalProperties": false
                         },
                         "terminationGracePeriodSeconds": {
                             "type": "integer",
@@ -2740,6 +2886,20 @@
                         "podSecurityContext": {
                             "type": "object"
                         },
+                        "readinessProbe": {
+                            "type": "object",
+                            "properties": {
+                                "initialDelaySeconds": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "periodSeconds": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                }
+                            },
+                            "additionalProperties": false
+                        },
                         "replicas": {
                             "type": [
                                 "integer",
@@ -2755,6 +2915,20 @@
                         },
                         "serviceAccountAnnotations": {
                             "type": "object"
+                        },
+                        "startupProbe": {
+                            "type": "object",
+                            "properties": {
+                                "initialDelaySeconds": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "periodSeconds": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                }
+                            },
+                            "additionalProperties": false
                         },
                         "terminationGracePeriodSeconds": {
                             "type": "integer",
@@ -2823,6 +2997,10 @@
                                         "initialDelaySeconds": {
                                             "type": "integer",
                                             "minimum": 0
+                                        },
+                                        "periodSeconds": {
+                                            "type": "integer",
+                                            "minimum": 1
                                         }
                                     },
                                     "additionalProperties": false

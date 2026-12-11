@@ -25,6 +25,9 @@ spec:
         {{- if and $component.usesS3 (include "llamacloud.s3proxy.azureWorkloadIdentity" $) }}
         azure.workload.identity/use: "true"
         {{- end }}
+        {{- if and $component.docConvertClient $.Values.docConvert.chromium.enabled }}
+        llamacloud.llamaindex.ai/doc-convert-client: "true"
+        {{- end }}
       annotations: {{ include "llamacloud.podAnnotations" $params | indent 8 }}
     spec:
       imagePullSecrets: {{ $.Values.imagePullSecrets | toYaml | nindent 8 }}
