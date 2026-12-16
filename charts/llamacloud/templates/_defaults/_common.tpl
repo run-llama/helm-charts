@@ -257,6 +257,40 @@ true
 {{- end }}
 
 {{/*
+Per-product job cleanup windows for parse, extract and classify, as JSON:
+{"windows": [{"product", "env", "days", "window"}, ...]}, in that product order, with one entry
+per product whose deprecated legacy window renders. A product's retentionDays wins when set (an
+explicit 0 included, so it is checked with kindIs "invalid"). With jobCleanup.retention unset, a
+product without one keeps its pre-CLEANUP_RETENTION default (parse 30, extract and classify 14)
+so chart upgrades keep their windows. With retention set and no retentionDays, the product has
+no entry and follows CLEANUP_RETENTION.
+- days: the worker's CLEANUP_<PRODUCT>_V2_RETENTION_DAYS value, as written in values.
+- window: the frontend's JOB_RETENTION_<PRODUCT>, "<days>d", or "0" when days of 0 or less
+  disable that product's cleanup.
+Shared by the worker env and the frontend so the web app shows the windows cleanup uses.
+Usage: (include "llamacloud.jobCleanup.productWindows" .root | fromJson).windows
+*/}}
+{{- define "llamacloud.jobCleanup.productWindows" -}}
+{{- $cleanup := ((.Values.config).jobCleanup) | default dict }}
+{{- $retention := $cleanup.retention }}
+{{- $windows := list }}
+{{- range $product := list (list "parse" "CLEANUP_PARSE_V2_RETENTION_DAYS" 30) (list "extract" "CLEANUP_EXTRACT_V2_RETENTION_DAYS" 14) (list "classify" "CLEANUP_CLASSIFY_V2_RETENTION_DAYS" 14) }}
+{{- $days := (index $cleanup (index $product 0) | default dict).retentionDays }}
+{{- if and (kindIs "invalid" $days) (kindIs "invalid" $retention) }}
+{{- $days = index $product 2 }}
+{{- end }}
+{{- if not (kindIs "invalid" $days) }}
+{{- $window := "0" }}
+{{- if gt (int64 $days) 0 }}
+{{- $window = printf "%dd" (int64 $days) }}
+{{- end }}
+{{- $windows = append $windows (dict "product" (index $product 0) "env" (index $product 1) "days" (toString $days) "window" $window) }}
+{{- end }}
+{{- end }}
+{{- dict "windows" $windows | toJson }}
+{{- end }}
+
+{{/*
 Temporal's address: the subchart's frontend Service when temporal.deploy=true,
 otherwise the required temporal.host/port.
 

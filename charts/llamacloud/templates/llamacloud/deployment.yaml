@@ -25,7 +25,7 @@ spec:
         {{- if and $component.usesS3 (include "llamacloud.s3proxy.azureWorkloadIdentity" $) }}
         azure.workload.identity/use: "true"
         {{- end }}
-        {{- if and $component.docConvertClient $.Values.docConvert.chromium.enabled }}
+        {{- if and $component.docConvertClient (or $.Values.docConvert.chromium.enabled $.Values.docConvert.libreoffice.enabled) }}
         llamacloud.llamaindex.ai/doc-convert-client: "true"
         {{- end }}
       annotations: {{ include "llamacloud.podAnnotations" $params | indent 8 }}

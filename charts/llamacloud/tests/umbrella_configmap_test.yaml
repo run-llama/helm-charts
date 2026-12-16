@@ -343,3 +343,139 @@ tests:
     - equal:
         path: .data.CLEANUP_CLASSIFY_V2_RETENTION_DAYS
         value: "0"
+
+# The web app shows each job's expiry from JOB_RETENTION / JOB_RETENTION_<PRODUCT>, so the
+# frontend must get the same windows the worker's cleanup runs on.
+- it: fresh install gives the frontend the worker's 30d/14d windows and no JOB_RETENTION
+  template: ../templates/llamacloud/configmap.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-web
+  asserts:
+    - equal:
+        path: .data.JOB_RETENTION_PARSE
+        value: "30d"
+    - equal:
+        path: .data.JOB_RETENTION_EXTRACT
+        value: "14d"
+    - equal:
+        path: .data.JOB_RETENTION_CLASSIFY
+        value: "14d"
+    - notExists:
+        path: .data.JOB_RETENTION
+
+- it: jobCleanup.retention renders JOB_RETENTION and no product windows on the frontend
+  set:
+    config:
+      jobCleanup:
+        retention: 24h
+  template: ../templates/llamacloud/configmap.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-web
+  asserts:
+    - equal:
+        path: .data.JOB_RETENTION
+        value: "24h"
+    - notExists:
+        path: .data.JOB_RETENTION_PARSE
+    - notExists:
+        path: .data.JOB_RETENTION_EXTRACT
+    - notExists:
+        path: .data.JOB_RETENTION_CLASSIFY
+
+- it: a product's retentionDays renders as its frontend window alongside JOB_RETENTION
+  set:
+    config:
+      jobCleanup:
+        retention: 48h
+        extract:
+          retentionDays: 14
+  template: ../templates/llamacloud/configmap.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-web
+  asserts:
+    - equal:
+        path: .data.JOB_RETENTION
+        value: "48h"
+    - equal:
+        path: .data.JOB_RETENTION_EXTRACT
+        value: "14d"
+    - notExists:
+        path: .data.JOB_RETENTION_PARSE
+    - notExists:
+        path: .data.JOB_RETENTION_CLASSIFY
+
+- it: a disabled window renders "0" on the frontend, for retentionDays 0 or less and retention 0
+  set:
+    config:
+      jobCleanup:
+        retention: "0"
+        parse:
+          retentionDays: 0
+        classify:
+          retentionDays: -1
+  template: ../templates/llamacloud/configmap.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-web
+  asserts:
+    - equal:
+        path: .data.JOB_RETENTION
+        value: "0"
+    - equal:
+        path: .data.JOB_RETENTION_PARSE
+        value: "0"
+    - equal:
+        path: .data.JOB_RETENTION_CLASSIFY
+        value: "0"
+    - notExists:
+        path: .data.JOB_RETENTION_EXTRACT
+
+- it: frontend and worker render the same per-product windows
+  set:
+    config:
+      jobCleanup:
+        parse:
+          retentionDays: 7
+        extract:
+          retentionDays: 0
+  template: ../templates/llamacloud/configmap.yaml
+  asserts:
+    - equal:
+        path: .data.JOB_RETENTION_PARSE
+        value: "7d"
+      documentSelector:
+        path: metadata.name
+        value: llamacloud-web
+    - equal:
+        path: .data.CLEANUP_PARSE_V2_RETENTION_DAYS
+        value: "7"
+      documentSelector:
+        path: metadata.name
+        value: temporal-jobs-worker
+    - equal:
+        path: .data.JOB_RETENTION_EXTRACT
+        value: "0"
+      documentSelector:
+        path: metadata.name
+        value: llamacloud-web
+    - equal:
+        path: .data.CLEANUP_EXTRACT_V2_RETENTION_DAYS
+        value: "0"
+      documentSelector:
+        path: metadata.name
+        value: temporal-jobs-worker
+    - equal:
+        path: .data.JOB_RETENTION_CLASSIFY
+        value: "14d"
+      documentSelector:
+        path: metadata.name
+        value: llamacloud-web
+    - equal:
+        path: .data.CLEANUP_CLASSIFY_V2_RETENTION_DAYS
+        value: "14"
+      documentSelector:
+        path: metadata.name
+        value: temporal-jobs-worker

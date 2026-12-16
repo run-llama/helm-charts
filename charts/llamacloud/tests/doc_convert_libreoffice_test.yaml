@@ -1,0 +1,140 @@
+suite: doc-convert-libreoffice-tests
+
+templates:
+- ../templates/doc-convert-libreoffice.yaml
+- ../templates/llamacloud/deployment.yaml
+
+release:
+  name: test-release
+  namespace: test-namespace
+
+capabilities:
+  majorVersion: 1
+  minorVersion: 31
+  apiVersions:
+    - apps/v1
+    - v1
+    - networking.k8s.io/v1
+
+chart:
+  appVersion: 0.0.0
+
+tests:
+- it: renders Deployment, ClusterIP and headless Services, and air-gapped NetworkPolicy when enabled
+  set:
+    docConvert.libreoffice.enabled: true
+    docConvert.libreoffice.image: registry.example.com/llamacloud-doc-convert:1.0.0
+  template: ../templates/doc-convert-libreoffice.yaml
+  asserts:
+    - hasDocuments:
+        count: 4
+    - documentIndex: 0
+      isKind:
+        of: Deployment
+    - documentIndex: 0
+      equal:
+        path: .spec.template.spec.containers[0].image
+        value: registry.example.com/llamacloud-doc-convert:1.0.0
+    - documentIndex: 0
+      equal:
+        path: .spec.template.spec.containers[0].args
+        value:
+          - node
+          - src/libreofficeServer.ts
+    - documentIndex: 0
+      equal:
+        path: .spec.template.spec.containers[0].lifecycle.preStop.exec.command
+        value:
+          - sleep
+          - "2"
+    - documentIndex: 1
+      isKind:
+        of: Service
+    - documentIndex: 1
+      equal:
+        path: .metadata.name
+        value: doc-convert-libreoffice
+    - documentIndex: 2
+      isKind:
+        of: Service
+    - documentIndex: 2
+      equal:
+        path: .metadata.name
+        value: doc-convert-libreoffice-headless
+    - documentIndex: 2
+      equal:
+        path: .spec.clusterIP
+        value: None
+    - documentIndex: 3
+      isKind:
+        of: NetworkPolicy
+    - documentIndex: 3
+      equal:
+        path: .spec.ingress[0].from[0].podSelector.matchLabels["llamacloud.llamaindex.ai/doc-convert-client"]
+        value: "true"
+    - documentIndex: 3
+      equal:
+        path: .spec.egress
+        value: []
+
+- it: adds doc-convert client label and headless URL env to Parse deployments when enabled
+  set:
+    docConvert.libreoffice.enabled: true
+    docConvert.libreoffice.image: registry.example.com/llamacloud-doc-convert:1.0.0
+    config.parse.quarantineWorkerEnabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - equal:
+        path: .spec.template.metadata.labels["llamacloud.llamaindex.ai/doc-convert-client"]
+        value: "true"
+    - notExists:
+        path: .spec.selector.matchLabels["llamacloud.llamaindex.ai/doc-convert-client"]
+    - contains:
+        path: .spec.template.spec.containers[0].env
+        content:
+          name: PARSE_DOC_CONVERT_LIBREOFFICE_URL
+          value: http://doc-convert-libreoffice-headless:8080
+
+- it: adds doc-convert client label and headless URL env to the quarantine Parse deployment when enabled
+  set:
+    docConvert.libreoffice.enabled: true
+    docConvert.libreoffice.image: registry.example.com/llamacloud-doc-convert:1.0.0
+    config.parse.quarantineWorkerEnabled: true
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse-quarantine
+  asserts:
+    - equal:
+        path: .spec.template.metadata.labels["llamacloud.llamaindex.ai/doc-convert-client"]
+        value: "true"
+    - notExists:
+        path: .spec.selector.matchLabels["llamacloud.llamaindex.ai/doc-convert-client"]
+    - contains:
+        path: .spec.template.spec.containers[0].env
+        content:
+          name: PARSE_DOC_CONVERT_LIBREOFFICE_URL
+          value: http://doc-convert-libreoffice-headless:8080
+
+- it: renders nothing for doc-convert-libreoffice when disabled
+  template: ../templates/doc-convert-libreoffice.yaml
+  asserts:
+    - hasDocuments:
+        count: 0
+
+- it: omits doc-convert client label and URL env from Parse when disabled
+  template: ../templates/llamacloud/deployment.yaml
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - notExists:
+        path: .spec.template.metadata.labels["llamacloud.llamaindex.ai/doc-convert-client"]
+    - notContains:
+        path: .spec.template.spec.containers[0].env
+        content:
+          name: PARSE_DOC_CONVERT_LIBREOFFICE_URL
+        any: true

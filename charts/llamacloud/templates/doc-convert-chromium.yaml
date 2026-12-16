@@ -47,6 +47,12 @@ spec:
             httpGet:
               path: /readyz
               port: http
+          # Delay SIGTERM past container start so tini has installed its signal handler,
+          # and give headless Service endpoints a moment to drop the pod IP.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "2"]
           resources: {{- toYaml $config.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -68,6 +74,20 @@ metadata:
   namespace: {{ .Release.Namespace | quote }}
   labels: {{- $labels | nindent 4 }}
 spec:
+  selector: {{- toYaml $selector | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ printf "%s-headless" $name }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels: {{- $labels | nindent 4 }}
+spec:
+  clusterIP: None
   selector: {{- toYaml $selector | nindent 4 }}
   ports:
     - name: http

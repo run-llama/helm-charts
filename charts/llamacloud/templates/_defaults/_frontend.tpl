@@ -159,6 +159,16 @@ PUBLIC_STORAGE_ORIGINS: {{ . | quote }}
 {{- $enforceConnectSrc = or $s3proxyCovered (gt (len $storageOrigins) 0) }}
 {{- end }}
 CSP_ENFORCE_CONNECT_SRC: {{ $enforceConnectSrc | toString | quote }}
+{{- /* Job retention the web app shows: JOB_RETENTION is CLEANUP_RETENTION, set only when
+       jobCleanup.retention is, and JOB_RETENTION_<PRODUCT> is a product's own cleanup window,
+       which wins over it. "0" means that cleanup is off and jobs don't expire. */}}
+{{- $jobRetention := (((.root.Values.config).jobCleanup) | default dict).retention }}
+{{- if not (kindIs "invalid" $jobRetention) }}
+JOB_RETENTION: {{ $jobRetention | quote }}
+{{- end }}
+{{- range $window := (include "llamacloud.jobCleanup.productWindows" .root | fromJson).windows }}
+JOB_RETENTION_{{ upper $window.product }}: {{ $window.window | quote }}
+{{- end }}
 {{- if (.root.Values.qdrant).enabled }}
 BYOC_HAS_MANAGED_QDRANT: "true"
 {{- end }}
