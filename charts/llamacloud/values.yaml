@@ -1060,12 +1060,12 @@ config:
     quarantineWorkerEnabled: false
     ## @param config.parse.ocrLanguageDetectionEnabled Detect each page's script and run the matching OCR language model for Fast, Cost Effective and Agentic jobs with OCR on that set no language. On by default; set `false` to read every page in the job's language.
     ocrLanguageDetectionEnabled: true
-    ## @param config.parse.multiActivityWorkflowEnabled Run Parse jobs with per-project page concurrency limits configured under `config.parse.pageSemaphore`. Off by default.
+    ## @param config.parse.multiActivityWorkflowEnabled Run Parse jobs with per-project page concurrency limits. Off by default. Turning it on enforces built-in limits for Cost Effective, Agentic, and Agentic Plus jobs even when `config.parse.pageSemaphore` is `{}`: each project starts at 250 concurrent pages per tier and can grow to 500, with no cap across projects. Tune `config.parse.pageSemaphore` to match your Parse workers and your model server, provider, or gateway limits.
     multiActivityWorkflowEnabled: false
-    ## @param config.parse.pageSemaphore Per-project and optional shared page concurrency limits for `cost_effective`, `agentic`, and `agentic_plus` (applies when `config.parse.multiActivityWorkflowEnabled` is `true`). Supports `floor`, `limit`, `scale_up_pages_per_min`, `target_utilization`, `measurement_window_seconds`, `global_floor`, `global_limit`, `global_scale_up_ratio_per_min`, and `global_scale_up_pages_per_min`. Omitted keys use built-in defaults.
+    ## @param config.parse.pageSemaphore Per-project and optional shared page concurrency limits for `cost_effective`, `agentic`, and `agentic_plus` (applies when `config.parse.multiActivityWorkflowEnabled` is `true`). Supports `floor`, `limit`, `scale_up_pages_per_min`, `target_utilization`, `measurement_window_seconds`, `global_floor`, `global_limit`, `global_scale_up_ratio_per_min`, and `global_scale_up_pages_per_min`. Omitted keys and tiers use built-in defaults (`floor: 250`, `limit: 500`, `scale_up_pages_per_min: 500`, no shared limit), which are enforced even when this is `{}`. Set them per tier so concurrent pages stay within what your workers and upstream model servers, providers, or gateways accept; too high causes 429s and retries, too low queues pages.
     # @schema additionalProperties: false; patternProperties: {"^(cost_effective|agentic|agentic_plus)$": {type: object, additionalProperties: false, properties: {floor: {type: integer, minimum: 1}, limit: {type: integer, minimum: 1}, scale_up_pages_per_min: {type: number, exclusiveMinimum: 0}, global_floor: {type: integer, minimum: 1}, global_limit: {type: integer, minimum: 1}, global_scale_up_ratio_per_min: {type: number, minimum: 0}, global_scale_up_pages_per_min: {type: number, exclusiveMinimum: 0}, target_utilization: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1}, measurement_window_seconds: {type: number, minimum: 1}}}}
     pageSemaphore: {}
-    ## @param config.parse.ocriaCapacityRetryBudgetMs [nullable] Retry wait budget in milliseconds when OCRia endpoints are at capacity. Leave null for the default budget, or set `0` to disable capacity retries.
+    ## @param config.parse.ocriaCapacityRetryBudgetMs [nullable] Retry wait budget in milliseconds when OCRia endpoints are at capacity. Leave null for the 30-second default per generation, or set `0` to disable capacity retries.
     # @schema type: [integer, "null"]
     ocriaCapacityRetryBudgetMs: null
     ## @skip config.parse.resourceTuner
@@ -1346,6 +1346,29 @@ docConvert:
     networkPolicy:
       # Additional DNS destinations (e.g. node-local DNS and DNS Service ClusterIP).
       dnsCidrs: []
+  # @schema additionalProperties: false
+  libreoffice:
+    enabled: false
+    # Full container image reference. Required when enabled.
+    image: ""
+    # @schema enum: [Always, IfNotPresent, Never]
+    imagePullPolicy: IfNotPresent
+    # Maximum size of the LibreOffice pod's /tmp volume.
+    tmpSizeLimit: 4Gi
+    # Number of LibreOffice pods. Each pod converts maxConcurrency files at a time.
+    # @schema minimum: 1
+    replicas: 1
+    # Maximum concurrent conversions per LibreOffice pod.
+    # @schema minimum: 1
+    maxConcurrency: 1
+    # CPU and memory requests and limits for LibreOffice.
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: "2"
+        memory: 4Gi
 
 ## @param extraObjects
 ## -- Extra kubernetes objects to deploy (value evaluated as a template)
@@ -1369,7 +1392,7 @@ frontend:
   annotations: {}
 
   ## @param frontend.image Frontend image
-  image: docker.io/llamaindex/llamacloud-frontend:0.14.2
+  image: docker.io/llamaindex/llamacloud-frontend:0.14.3
 
   ## @param frontend.imagePullPolicy Frontend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1531,7 +1554,7 @@ backend:
   annotations: {}
 
   ## @param backend.image Backend image
-  image: docker.io/llamaindex/llamacloud-backend:0.14.2
+  image: docker.io/llamaindex/llamacloud-backend:0.14.3
 
   ## @param backend.imagePullPolicy Backend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1706,7 +1729,7 @@ llamaParseOcr:
   annotations: {}
 
   ## @param llamaParseOcr.image LlamaParseOcr image
-  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.2
+  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.3
 
   ## @param llamaParseOcr.imagePullPolicy LlamaParseOcr image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1958,7 +1981,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParse.image temporal llamaparse image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.2
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.3
 
     ## @param temporalWorkloads.llamaParse.imagePullPolicy temporal llamaparse image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -2056,7 +2079,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParseQuarantine.image temporal llamaparse quarantine image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.2
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.3
 
     ## @param temporalWorkloads.llamaParseQuarantine.imagePullPolicy temporal llamaparse quarantine image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -2144,7 +2167,7 @@ temporalWorkloads:
       annotations: {}
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.image Frontend image
-      image: docker.io/llamaindex/llamacloud-backend:0.14.2
+      image: docker.io/llamaindex/llamacloud-backend:0.14.3
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.imagePullPolicy Frontend image pull policy
       # @schema enum: ["", Always, IfNotPresent, Never]

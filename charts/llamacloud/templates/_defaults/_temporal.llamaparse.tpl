@@ -144,7 +144,11 @@ Parameters:
 {{ define "llamacloud.component.temporal.llamaParse.env" }}
 {{- if .root.Values.docConvert.chromium.enabled }}
 - name: PARSE_DOC_CONVERT_CHROMIUM_URL
-  value: "http://doc-convert-chromium:8080"
+  value: "http://doc-convert-chromium-headless:8080"
+{{- end }}
+{{- if .root.Values.docConvert.libreoffice.enabled }}
+- name: PARSE_DOC_CONVERT_LIBREOFFICE_URL
+  value: "http://doc-convert-libreoffice-headless:8080"
 {{- end }}
 {{- if (.component).workerRole }}
 - name: PARSE_WORKER_ROLE

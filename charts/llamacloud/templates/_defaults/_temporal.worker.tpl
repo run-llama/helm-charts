@@ -201,21 +201,13 @@ AGENT_CONTROL_PLANE_BACKUP_ENABLED: {{ and $reachable $backup | quote }}
 
 INCLUDE_JOB_ERROR_DETAILS: {{ ((.root.Values.config).jobs).includeJobErrorDetails | default "true" | quote }}
 DEFAULT_TRANSFORM_DOCUMENT_TIMEOUT_SECONDS: {{ ((.root.Values.config).jobs).defaultTransformDocumentTimeoutSeconds | default "240" | quote }}
-{{- /* Job cleanup retention. A product whose deprecated retentionDays is set (an explicit 0
-       included, which disables it) renders its legacy var. CLEANUP_RETENTION renders in
-       common-config when jobCleanup.retention is set. With neither, a product gets its
-       pre-CLEANUP_RETENTION default so chart upgrades keep their windows. */ -}}
-{{- $cleanup := ((.root.Values.config).jobCleanup) | default dict }}
-{{- $retention := $cleanup.retention }}
-{{- range $product := list (list "parse" "CLEANUP_PARSE_V2_RETENTION_DAYS" 30) (list "extract" "CLEANUP_EXTRACT_V2_RETENTION_DAYS" 14) (list "classify" "CLEANUP_CLASSIFY_V2_RETENTION_DAYS" 14) }}
-{{- $days := (index $cleanup (index $product 0) | default dict).retentionDays }}
-{{- if not (kindIs "invalid" $days) }}
-{{ index $product 1 }}: {{ $days | quote }}
-{{- else if kindIs "invalid" $retention }}
-{{ index $product 1 }}: {{ index $product 2 | quote }}
+{{- /* Job cleanup retention. Each product's legacy window comes from
+       llamacloud.jobCleanup.productWindows, which the frontend reads too. CLEANUP_RETENTION
+       renders in common-config when jobCleanup.retention is set. */ -}}
+{{- range $window := (include "llamacloud.jobCleanup.productWindows" .root | fromJson).windows }}
+{{ $window.env }}: {{ $window.days | quote }}
 {{- end }}
-{{- end }}
-{{- if kindIs "invalid" $retention }}
+{{- if kindIs "invalid" (((.root.Values.config).jobCleanup) | default dict).retention }}
 BATCHES_V2_CLEANUP_RETENTION_DAYS: "30"
 {{- end }}
 {{- end }}

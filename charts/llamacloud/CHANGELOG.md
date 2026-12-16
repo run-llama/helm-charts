@@ -1,6 +1,9 @@
 # CHANGELOG
 
-## [0.14.3] - Unreleased
+## [0.14.3] - 2026-12-16
+
+### Platform
+- **[Fix]** Job history pages now show the retention this install configures (`config.jobCleanup.retention`, or a product's `retentionDays`) instead of a fixed 48 hours.
 
 ### Parse
 - **[Improvement]** OCR language detection (`config.parse.ocrLanguageDetectionEnabled`) is now on by default. Fast, Cost Effective and Agentic jobs with OCR on that set no language detect each page's script and read it with the matching OCR language model, so non-Latin scans no longer need a language set. Set `config.parse.ocrLanguageDetectionEnabled: false` to keep reading every page in the job's language.

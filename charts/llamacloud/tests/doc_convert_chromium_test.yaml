@@ -20,14 +20,14 @@ chart:
   appVersion: 0.0.0
 
 tests:
-- it: renders Deployment, Service, and NetworkPolicy with TCP-only public egress when enabled
+- it: renders Deployment, ClusterIP and headless Services, and NetworkPolicy with TCP-only public egress when enabled
   set:
     docConvert.chromium.enabled: true
     docConvert.chromium.image: registry.example.com/llamacloud-doc-convert:1.0.0
   template: ../templates/doc-convert-chromium.yaml
   asserts:
     - hasDocuments:
-        count: 3
+        count: 4
     - documentIndex: 0
       isKind:
         of: Deployment
@@ -35,17 +35,38 @@ tests:
       equal:
         path: .spec.template.spec.containers[0].image
         value: registry.example.com/llamacloud-doc-convert:1.0.0
+    - documentIndex: 0
+      equal:
+        path: .spec.template.spec.containers[0].lifecycle.preStop.exec.command
+        value:
+          - sleep
+          - "2"
     - documentIndex: 1
       isKind:
         of: Service
+    - documentIndex: 1
+      equal:
+        path: .metadata.name
+        value: doc-convert-chromium
     - documentIndex: 2
       isKind:
-        of: NetworkPolicy
+        of: Service
     - documentIndex: 2
+      equal:
+        path: .metadata.name
+        value: doc-convert-chromium-headless
+    - documentIndex: 2
+      equal:
+        path: .spec.clusterIP
+        value: None
+    - documentIndex: 3
+      isKind:
+        of: NetworkPolicy
+    - documentIndex: 3
       equal:
         path: .spec.ingress[0].from[0].podSelector.matchLabels["llamacloud.llamaindex.ai/doc-convert-client"]
         value: "true"
-    - documentIndex: 2
+    - documentIndex: 3
       equal:
         path: .spec.egress[0].ports
         value:
@@ -53,7 +74,7 @@ tests:
             protocol: UDP
           - port: 53
             protocol: TCP
-    - documentIndex: 2
+    - documentIndex: 3
       equal:
         path: .spec.egress[1].to[0].ipBlock
         value:
@@ -65,13 +86,13 @@ tests:
             - 100.64.0.0/10
             - 169.254.0.0/16
             - 127.0.0.0/8
-    - documentIndex: 2
+    - documentIndex: 3
       equal:
         path: .spec.egress[1].ports
         value:
           - protocol: TCP
 
-- it: adds doc-convert client label and URL env to Parse deployments when enabled
+- it: adds doc-convert client label and headless URL env to Parse deployments when enabled
   set:
     docConvert.chromium.enabled: true
     docConvert.chromium.image: registry.example.com/llamacloud-doc-convert:1.0.0
@@ -90,9 +111,9 @@ tests:
         path: .spec.template.spec.containers[0].env
         content:
           name: PARSE_DOC_CONVERT_CHROMIUM_URL
-          value: http://doc-convert-chromium:8080
+          value: http://doc-convert-chromium-headless:8080
 
-- it: adds doc-convert client label and URL env to the quarantine Parse deployment when enabled
+- it: adds doc-convert client label and headless URL env to the quarantine Parse deployment when enabled
   set:
     docConvert.chromium.enabled: true
     docConvert.chromium.image: registry.example.com/llamacloud-doc-convert:1.0.0
@@ -111,7 +132,7 @@ tests:
         path: .spec.template.spec.containers[0].env
         content:
           name: PARSE_DOC_CONVERT_CHROMIUM_URL
-          value: http://doc-convert-chromium:8080
+          value: http://doc-convert-chromium-headless:8080
 
 - it: renders nothing for doc-convert-chromium when disabled
   template: ../templates/doc-convert-chromium.yaml
