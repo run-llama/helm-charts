@@ -15,6 +15,9 @@ data:
   ## self-hosted deployment keeps the platform-bucket denylist only. Override
   ## with extraEnvVariables to enforce an allowlist here too.
   PARSE_CALLER_S3_ALLOWLIST_ENFORCED: "false"
+  ## Read by backend EmbeddingConfigSettings. Hosted deployments require explicit
+  ## credentials on custom embeddings; self-hosted deployments allow pod env/IAM fallback.
+  EMBEDDING_CONFIG_REQUIRE_EXPLICIT_CUSTOM_CREDENTIALS: "false"
   {{- with (((.Values.config).defaultIndex).destination) }}
   DEFAULT_DIRECTORY_INDEX_DESTINATION: {{ . | quote }}
   {{- end }}

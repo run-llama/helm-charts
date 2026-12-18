@@ -1,0 +1,91 @@
+suite: directory-paging-tests
+
+# The backend (direct submissions, Index, Batch) and the Temporal workers (connector
+# dispatch, source-change passes) each choose paged or inline directory workflows, so
+# config.directoryPaging.enabled must reach both and nothing else.
+
+templates:
+  - ../templates/llamacloud/configmap.yaml
+
+release:
+  name: llamacloud
+  namespace: default
+
+capabilities:
+  majorVersion: 1
+  minorVersion: 31
+  apiVersions:
+    - v1
+
+chart:
+  appVersion: 0.0.0
+
+tests:
+  - it: leaves paging off on the workers by default
+    documentSelector:
+      path: metadata.name
+      value: temporal-jobs-worker
+    asserts:
+      - notExists:
+          path: .data.DIRECTORY_PAGING_ENABLED
+      - notExists:
+          path: .data.DIR_INGEST_INLINE_PLAN_MAX_BYTES
+
+  - it: renders no backend ConfigMap by default
+    documentSelector:
+      path: metadata.name
+      value: llamacloud
+      skipEmptyTemplates: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: turns paging on for the backend when enabled
+    set:
+      config.directoryPaging.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: llamacloud
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: .data.DIRECTORY_PAGING_ENABLED
+          value: "true"
+
+  - it: turns paging on for the Temporal workers when enabled
+    set:
+      config.directoryPaging.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: temporal-jobs-worker
+    asserts:
+      - equal:
+          path: .data.DIRECTORY_PAGING_ENABLED
+          value: "true"
+
+  - it: leaves paging off for the frontend and Parse workers when enabled
+    set:
+      config.directoryPaging.enabled: true
+    asserts:
+      - notExists:
+          path: .data.DIRECTORY_PAGING_ENABLED
+        documentSelector:
+          path: metadata.name
+          value: llamacloud-web
+      - notExists:
+          path: .data.DIRECTORY_PAGING_ENABLED
+        documentSelector:
+          path: metadata.name
+          value: llamacloud-temporal-parse
+
+  - it: passes a large inline plan limit to the workers as a whole number
+    set:
+      config.directoryPaging.inlinePlanMaxBytes: 4128768
+    documentSelector:
+      path: metadata.name
+      value: temporal-jobs-worker
+    asserts:
+      - equal:
+          path: .data.DIR_INGEST_INLINE_PLAN_MAX_BYTES
+          value: "4128768"

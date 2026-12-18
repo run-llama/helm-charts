@@ -28,3 +28,44 @@ tests:
   asserts:
     - hasDocuments:
         count: 0
+
+- it: should carry the AWS License Manager settings and no key
+  set:
+    license.provider: awsLicenseManager
+    license.aws.entitlementName: PlatformLicense
+  template: ../templates/llamacloud/secrets/license.yaml
+  asserts:
+    - equal:
+        path: .data.LLAMACLOUD_LICENSE_PROVIDER
+        value: YXdzX2xpY2Vuc2VfbWFuYWdlcg==
+    - equal:
+        path: .data.LLAMACLOUD_AWS_LICENSE_ENTITLEMENT_NAME
+        value: UGxhdGZvcm1MaWNlbnNl
+    - notExists:
+        path: .data.LLAMACLOUD_LICENSE_KEY
+    - notExists:
+        path: .data.LLAMACLOUD_AWS_LICENSE_REGION
+
+- it: should carry the AWS License Manager timings only when set, and keep a zero tolerance
+  set:
+    license.provider: awsLicenseManager
+    license.aws.unreachableToleranceSeconds: 0
+  template: ../templates/llamacloud/secrets/license.yaml
+  asserts:
+    - equal:
+        path: .data.LLAMACLOUD_AWS_LICENSE_UNREACHABLE_TOLERANCE_SECONDS
+        value: MA==
+    - notExists:
+        path: .data.LLAMACLOUD_AWS_LICENSE_CHECK_INTERVAL_SECONDS
+
+- it: should render its own secret with AWS License Manager even if an existing secret is named
+  set:
+    license.provider: awsLicenseManager
+    license.secret: existing-license-secret
+  template: ../templates/llamacloud/secrets/license.yaml
+  asserts:
+    - hasDocuments:
+        count: 1
+    - equal:
+        path: metadata.name
+        value: llamacloud-license-key

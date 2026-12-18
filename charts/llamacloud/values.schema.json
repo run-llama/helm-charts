@@ -348,6 +348,22 @@
                     },
                     "additionalProperties": false
                 },
+                "directoryPaging": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean"
+                        },
+                        "inlinePlanMaxBytes": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    "additionalProperties": false
+                },
                 "extraction": {
                     "type": "object",
                     "properties": {
@@ -503,6 +519,9 @@
                                     "type": "string"
                                 },
                                 "haiku4_5ModelVersionName": {
+                                    "type": "string"
+                                },
+                                "openaiBaseUrl": {
                                     "type": "string"
                                 },
                                 "region": {
@@ -1530,8 +1549,43 @@
         "license": {
             "type": "object",
             "properties": {
+                "aws": {
+                    "type": "object",
+                    "properties": {
+                        "checkIntervalSeconds": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "maximum": 3600,
+                            "minimum": 1
+                        },
+                        "entitlementName": {
+                            "type": "string"
+                        },
+                        "region": {
+                            "type": "string"
+                        },
+                        "unreachableToleranceSeconds": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "maximum": 259200,
+                            "minimum": 0
+                        }
+                    },
+                    "additionalProperties": false
+                },
                 "key": {
                     "type": "string"
+                },
+                "provider": {
+                    "type": "string",
+                    "enum": [
+                        "jwt",
+                        "awsLicenseManager"
+                    ]
                 },
                 "secret": {
                     "type": "string"

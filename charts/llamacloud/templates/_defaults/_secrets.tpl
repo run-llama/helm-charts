@@ -2,7 +2,7 @@
 License Secret envFrom
 */}}
 {{ define "llamacloud.secrets.license" }}
-{{- if (.Values.license).secret }}
+{{- if and (.Values.license).secret (ne ((.Values.license).provider | default "jwt") "awsLicenseManager") }}
 - secretRef:
     name: {{ .Values.license.secret }}
 {{- else }}

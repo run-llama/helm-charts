@@ -33,6 +33,13 @@ tests:
         path: .data.PARSE_CALLER_S3_ALLOWLIST_ENFORCED
         value: "false"
 
+- it: EMBEDDING_CONFIG_REQUIRE_EXPLICIT_CUSTOM_CREDENTIALS is off, so self-hosted keeps ambient pod credentials
+  template: ../templates/llamacloud/configmaps/features.yaml
+  asserts:
+    - equal:
+        path: .data.EMBEDDING_CONFIG_REQUIRE_EXPLICIT_CUSTOM_CREDENTIALS
+        value: "false"
+
 - it: IS_AGENT_DEPLOYMENTS_ENABLED is false by default (no deploy, no controlPlaneUrl, enabled=null)
   template: ../templates/llamacloud/configmaps/features.yaml
   asserts:

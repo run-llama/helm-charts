@@ -535,6 +535,20 @@ tests:
     - failedTemplate:
         errorMessage: config.managedInference.url cannot be combined with customer model provider settings; unset config.llms.anthropic.secret, config.llms.awsBedrock.region, config.llms.azureOpenAi.secret, config.llms.gemini.baseUrl, config.llms.googleVertexAi.projectId, config.llms.providerConfigs
 
+- it: rejects config.llms.awsBedrock.openaiBaseUrl beside managed inference
+  set:
+    config:
+      managedInference:
+        url: https://us-east-1.inference.cloud.llamaindex.ai
+        apiKey: igw_fixture-key
+      llms:
+        awsBedrock:
+          openaiBaseUrl: https://vpce.bedrock-mantle.us-east-1.vpce.amazonaws.com/openai/v1
+  template: ../templates/llamacloud/secrets/managed-inference.yaml
+  asserts:
+    - failedTemplate:
+        errorMessage: config.managedInference.url cannot be combined with customer model provider settings; unset config.llms.awsBedrock.openaiBaseUrl
+
 - it: accepts the default Bedrock model names beside the gateway
   set:
     config:

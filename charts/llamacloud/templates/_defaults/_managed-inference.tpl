@@ -72,7 +72,7 @@ config.llms configures a model provider or sets customerPaysProviders.
     "anthropic" (list "apiKey" "secret" "baseUrl")
     "gemini" (list "apiKey" "secret" "baseUrl")
     "azureOpenAi" (list "secret" "deployments")
-    "awsBedrock" (list "region" "accessKeyId" "secretAccessKey" "secret")
+    "awsBedrock" (list "region" "accessKeyId" "secretAccessKey" "secret" "openaiBaseUrl")
     "googleVertexAi" (list "projectId" "location" "credentialsJson" "secret" "baseUrl") }}
 {{- $conflicts := list }}
 {{- range $provider, $keys := $providerSettings }}
