@@ -162,6 +162,7 @@ Parameters:
 - root: $
 */}}
 {{ define "llamacloud.component.backend.configMap" }}
+{{- include "llamacloud.directoryPaging.configMap" .root }}
 {{- end }}
 
 {{/*

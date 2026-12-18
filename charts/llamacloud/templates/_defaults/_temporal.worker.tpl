@@ -210,6 +210,10 @@ DEFAULT_TRANSFORM_DOCUMENT_TIMEOUT_SECONDS: {{ ((.root.Values.config).jobs).defa
 {{- if kindIs "invalid" (((.root.Values.config).jobCleanup) | default dict).retention }}
 BATCHES_V2_CLEANUP_RETENTION_DAYS: "30"
 {{- end }}
+{{- include "llamacloud.directoryPaging.configMap" .root }}
+{{- with (((.root.Values.config).directoryPaging).inlinePlanMaxBytes) }}
+DIR_INGEST_INLINE_PLAN_MAX_BYTES: {{ . | int64 | quote }}
+{{- end }}
 {{- end }}
 
 {{/*

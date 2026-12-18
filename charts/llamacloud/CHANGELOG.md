@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [0.14.4] - 2026-12-18
+
+### Platform
+- **[Security]** Security updates
+- **[Feature]** `license.provider: awsLicenseManager` takes the license from AWS License Manager for deployments bought through an AWS Marketplace contract and installed from the LlamaCloud AWS Marketplace AMI: no license key is set. The backend checks AWS's signature on the EC2 instance identity and on a License Manager token, and needs `license-manager:ListReceivedLicenses`, `CreateToken`, `GetAccessToken` and `DeleteToken`. See "License from AWS Marketplace" in the chart README. The default, `jwt`, is unchanged.
+
+### Index
+- **[Feature]** `config.directoryPaging.enabled` (off by default) pages directory sync, ingest and export plans through object storage, so a folder with too many files for one Temporal payload no longer fails. Turn it on only when every chart version you might roll back to is `0.11.0` or later. A change takes effect when the backend and `temporal-jobs-worker` pods restart; runs that already started paged finish paged after it is turned off. `config.directoryPaging.inlinePlanMaxBytes` sets the largest ingest plan an unpaged run carries.
+- **[Improvement]** A sync that fails on a folder too large for an unpaged run now reports "This folder's file list is too large to process in one step; ask your administrator to enable directory paging." instead of naming an environment variable.
+
 ## [0.14.3] - 2026-12-16
 
 ### Platform

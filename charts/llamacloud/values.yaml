@@ -4,10 +4,25 @@
 ## @section License Configuration
 # @schema additionalProperties: false
 license:
+  ## @param license.provider Where the license comes from. `jwt`: a LlamaIndex-issued key (`license.key` or `license.secret`). `awsLicenseManager`: the license AWS Marketplace issues to the buyer's AWS account; no key is set and the backend's AWS identity needs `license-manager:ListReceivedLicenses`.
+  # @schema enum: [jwt, awsLicenseManager]
+  provider: jwt
   ## @param license.key License key for all components
   key: "<input-license-key-here>"
   ## @param license.secret Name of the k8s secret to use for the license key
   secret: ""
+  # @schema additionalProperties: false
+  aws:
+    ## @param license.aws.entitlementName Entitlement (contract dimension key) the license must carry. Empty accepts any license for the product.
+    entitlementName: ""
+    ## @param license.aws.region Region of the AWS License Manager endpoint. Empty uses the pod's AWS region.
+    region: ""
+    ## @param license.aws.checkIntervalSeconds [nullable] Seconds between reads of the license, 1 to 3600. Leave null to use the application default of 900.
+    # @schema type: [integer, "null"];minimum: 1;maximum: 3600
+    checkIntervalSeconds: null
+    ## @param license.aws.unreachableToleranceSeconds [nullable] Seconds the last read stays trusted while AWS License Manager cannot be reached, 0 to 259200. Leave null to use the application default of 86400.
+    # @schema type: [integer, "null"];minimum: 0;maximum: 259200
+    unreachableToleranceSeconds: null
 
 ## @section FIPS 140-3 Configuration
 ## Opt-in FIPS 140-3 mode for components whose cryptography supports it. Today that is the
@@ -576,6 +591,8 @@ config:
       haiku4_5ModelVersionName: "anthropic.claude-haiku-4-5-20251001-v1:0"
       ## @param config.llms.awsBedrock.secret Name of the existing secret to use for the AWS Bedrock API key
       secret: ""
+      ## @param config.llms.awsBedrock.openaiBaseUrl AWS Bedrock OpenAI-compatible (Mantle) base URL override (e.g. VPC endpoint; must include /openai/v1)
+      openaiBaseUrl: ""
 
     ## @section Google Vertex AI Configuration
     # @schema additionalProperties: false
@@ -599,10 +616,12 @@ config:
     ##
     ## Valid provider values: openai, azure, anthropic, vertexai, bedrock, gemini
     ##
-    ## Valid model_id values:
+    ## Valid model_id values (subset — see catalog for full list):
     ##   OpenAI: openai-gpt-4o, openai-gpt-4o-mini, openai-gpt-4-1, openai-gpt-4-1-mini,
     ##           openai-gpt-4-1-nano, openai-gpt-5, openai-gpt-5-mini, openai-gpt-5-nano,
-    ##           openai-text-embedding-3-small, openai-text-embedding-3-large
+    ##           openai-gpt-5-4, openai-gpt-5-6-sol, openai-gpt-5-6-luna, openai-gpt-6-sol,
+    ##           openai-gpt-6-luna, openai-gpt-6-astra, openai-text-embedding-3-small,
+    ##           openai-text-embedding-3-large
     ##   Anthropic: anthropic-sonnet-3.5, anthropic-sonnet-4.5, anthropic-sonnet-4.6, anthropic-haiku-4.5
     ##   Gemini: gemini-3.1-pro, gemini-3.0-pro, gemini-3.0-flash, gemini-2.5-pro,
     ##           gemini-2.5-flash, gemini-2.5-flash-lite
@@ -612,7 +631,7 @@ config:
     ##   azure: {api_key, endpoint, deployment_id?, api_version?}
     ##   anthropic: {api_key, base_url?}
     ##   vertexai: {credentials_type?, project_id?, location?, credentials?, base_url?}
-    ##   bedrock: {access_key_id?, secret_access_key?, region?, base_url?}
+    ##   bedrock: {access_key_id?, secret_access_key?, region?, base_url?, openai_base_url?}
     ##   gemini: {api_key, base_url?}
     ##
     ## Example:
@@ -642,6 +661,11 @@ config:
     ##       # An Azure API version, not a model version. GPT-5.6 and later OpenAI models use
     ##       # the Responses API from 2025-03-01-preview on, and Chat Completions before it.
     ##       api_version: "2025-04-01-preview"
+    ##   - id: "byoc-bedrock-gpt-6-sol"
+    ##     provider: "bedrock"
+    ##     model_id: "openai-gpt-6-sol"
+    ##     # Omit credentials to inherit config.llms.awsBedrock (region, IRSA/static keys, openaiBaseUrl).
+    ##     # Remove Bedrock GPT rows before downgrading to a chart release without Bedrock GPT support.
     providerConfigs: []
     ## @param config.llms.modelPolicy Model choice per product, tier and version, keyed by `product/tier/version` selectors. When set, the secret holds `{"providerConfigs": [...], "modelPolicy": {...}}`
     ##
@@ -751,6 +775,23 @@ config:
     tokenVaultKmsKeyArn: ""
     ## @param config.connectors.secret Name of an existing secret holding connector keys, each a random key generated with `openssl rand -base64 32`. CONNECTOR_AUTH_SEAL_KEY is required for OAuth connections. CONNECTOR_MASTER_KEY and TOKEN_VAULT_MASTER_KEY are needed only when the matching KMS key above is not set, and must be two different keys.
     secret: ""
+
+  ## @section Directory Paging Configuration
+  ## Paging stores a directory sync, ingest or export plan in object storage page by page
+  ## instead of passing the whole plan through Temporal. Without it (and without
+  ## `config.temporal.externalPayloadStorage`), a folder whose file list exceeds Temporal's
+  ## payload limit fails with "ask your administrator to enable directory paging".
+  ## Rollback: only enable it when every chart version you might roll back to is 0.11.0 or
+  ## later. Older workers cannot resume paged runs. To turn it off, set it back to false and
+  ## restart the backend and Temporal worker pods; runs already paged finish paged.
+  ## These come from ConfigMaps, so a change takes effect when the pods next restart.
+  # @schema additionalProperties: false
+  directoryPaging:
+    ## @param config.directoryPaging.enabled Page directory sync, ingest and export plans through object storage. Sets DIRECTORY_PAGING_ENABLED on the backend and Temporal workers. Requires every rollback target to be chart 0.11.0 or later.
+    enabled: false
+    ## @param config.directoryPaging.inlinePlanMaxBytes [nullable] Largest serialized ingest plan an unpaged run carries before it fails. Leave null for the default (2 MiB minus 64 KiB, under Temporal's default 2 MiB blob limit). Raise it only if your Temporal server allows larger payloads.
+    # @schema type: [integer, "null"];minimum: 1
+    inlinePlanMaxBytes: null
 
   ## @section authentication Configuration
   ## Choose exactly one backend authentication mode: Basic Auth, OIDC, or customer-configured WorkOS.
@@ -1392,7 +1433,7 @@ frontend:
   annotations: {}
 
   ## @param frontend.image Frontend image
-  image: docker.io/llamaindex/llamacloud-frontend:0.14.3
+  image: docker.io/llamaindex/llamacloud-frontend:0.14.4
 
   ## @param frontend.imagePullPolicy Frontend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1554,7 +1595,7 @@ backend:
   annotations: {}
 
   ## @param backend.image Backend image
-  image: docker.io/llamaindex/llamacloud-backend:0.14.3
+  image: docker.io/llamaindex/llamacloud-backend:0.14.4
 
   ## @param backend.imagePullPolicy Backend image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1729,7 +1770,7 @@ llamaParseOcr:
   annotations: {}
 
   ## @param llamaParseOcr.image LlamaParseOcr image
-  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.3
+  image: docker.io/llamaindex/llamacloud-llamaparse-ocr:0.14.4
 
   ## @param llamaParseOcr.imagePullPolicy LlamaParseOcr image pull policy
   # @schema enum: ["", Always, IfNotPresent, Never]
@@ -1981,7 +2022,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParse.image temporal llamaparse image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.3
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.4
 
     ## @param temporalWorkloads.llamaParse.imagePullPolicy temporal llamaparse image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -2079,7 +2120,7 @@ temporalWorkloads:
     annotations: {}
 
     ## @param temporalWorkloads.llamaParseQuarantine.image temporal llamaparse quarantine image
-    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.3
+    image: docker.io/llamaindex/llamacloud-llamaparse:0.14.4
 
     ## @param temporalWorkloads.llamaParseQuarantine.imagePullPolicy temporal llamaparse quarantine image pull policy
     # @schema enum: ["", Always, IfNotPresent, Never]
@@ -2167,7 +2208,7 @@ temporalWorkloads:
       annotations: {}
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.image Frontend image
-      image: docker.io/llamaindex/llamacloud-backend:0.14.3
+      image: docker.io/llamaindex/llamacloud-backend:0.14.4
 
       ## @param temporalWorkloads.workers.temporal-jobs-worker.imagePullPolicy Frontend image pull policy
       # @schema enum: ["", Always, IfNotPresent, Never]

@@ -220,6 +220,21 @@ tests:
         path: .data.BEDROCK_ANTHROPIC_HAIKU_4_5_MODEL_ID
         value: dXMuYW50aHJvcGljLmNsYXVkZS1oYWlrdS00LTUtMjAyNTEwMDEtdjE6MA==
 
+- it: accepts config.llms.awsBedrock.openaiBaseUrl in the chart schema
+  set:
+    config:
+      llms:
+        awsBedrock:
+          region: us-east-1
+          openaiBaseUrl: "https://vpce.bedrock-mantle.us-east-1.vpce.amazonaws.com/openai/v1"
+  template: ../templates/llamacloud/secrets/llm.aws.yaml
+  asserts:
+    - isKind:
+        of: Secret
+    - equal:
+        path: .data.AWS_BEDROCK_OPENAI_BASE_URL
+        value: aHR0cHM6Ly92cGNlLmJlZHJvY2stbWFudGxlLnVzLWVhc3QtMS52cGNlLmFtYXpvbmF3cy5jb20vb3BlbmFpL3Yx
+
 - it: rejects a logLevel typo (pattern) but accepts any casing the backend accepts
   # logLevel is a case-insensitive pattern, not an enum: the backend does
   # .strip().upper() before validating, so Title/mixed case must pass (a plain

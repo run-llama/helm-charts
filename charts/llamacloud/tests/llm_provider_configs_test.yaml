@@ -205,6 +205,21 @@ tests:
         path: .data.LLM_PROVIDER_CONFIGS_JSON
         value: W3siY3JlZGVudGlhbHMiOnsiYXBpX2tleSI6InRlc3QifSwibW9kZWxfaWQiOiJvcGVuYWktZ3B0LTUtNCIsInByb3ZpZGVyIjoib3BlbmFpIn1d
 
+- it: preserves Bedrock GPT providerConfig rows with openai_base_url
+  set:
+    config.llms.providerConfigs:
+      - provider: "bedrock"
+        model_id: "openai-gpt-6-sol"
+        credentials:
+          region: "us-east-1"
+          openai_base_url: "https://vpce.bedrock-mantle.us-east-1.vpce.amazonaws.com/openai/v1"
+    config.llms.modelPolicy: {}
+  template: ../templates/llamacloud/secrets/llm.provider-configs.yaml
+  asserts:
+    - equal:
+        path: .data.LLM_PROVIDER_CONFIGS_JSON
+        value: W3siY3JlZGVudGlhbHMiOnsib3BlbmFpX2Jhc2VfdXJsIjoiaHR0cHM6Ly92cGNlLmJlZHJvY2stbWFudGxlLnVzLWVhc3QtMS52cGNlLmFtYXpvbmF3cy5jb20vb3BlbmFpL3YxIiwicmVnaW9uIjoidXMtZWFzdC0xIn0sIm1vZGVsX2lkIjoib3BlbmFpLWdwdC02LXNvbCIsInByb3ZpZGVyIjoiYmVkcm9jayJ9XQ==
+
 - it: writes providerConfigs and modelPolicy together when modelPolicy is set
   set:
     config.llms.providerConfigs:

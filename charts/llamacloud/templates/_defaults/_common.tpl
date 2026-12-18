@@ -347,3 +347,16 @@ Parameters: the root context ($).
   value: "fips140=on"
 {{- end }}
 {{- end }}
+
+{{/*
+DIRECTORY_PAGING_ENABLED for the backend and the Temporal workers, the processes that choose
+paged or inline directory workflows (backend/src/app/services_v2/common/directory_paging.md).
+Renders nothing when off, which leaves the backend default of false.
+
+Parameters: the root context ($).
+*/}}
+{{- define "llamacloud.directoryPaging.configMap" -}}
+{{- if (((.Values.config).directoryPaging).enabled) }}
+DIRECTORY_PAGING_ENABLED: "true"
+{{- end }}
+{{- end }}
