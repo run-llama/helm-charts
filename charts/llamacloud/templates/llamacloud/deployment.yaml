@@ -11,7 +11,9 @@ metadata:
   labels: {{ include "llamacloud.labels" (dict "name" $component.name "root" $) | indent 4 }}
   annotations: {{ include "llamacloud.annotations" $params | indent 4 }}
 spec:
+  {{- if not (kindIs "invalid" $component.replicas) }}
   replicas: {{ $component.replicas }}
+  {{- end }}
   strategy:
     rollingUpdate:
       maxUnavailable: 0

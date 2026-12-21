@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [0.14.5] - 2026-12-21
+
+Chart-only release. Images are unchanged at `0.14.4`.
+
+### Platform
+- **[Fix]** Component Deployments now omit `spec.replicas` when `replicas` is `null` instead of rendering `replicas: null`, preventing Helm 4 Server-Side Apply field-ownership conflicts with `kube-controller-manager` when an HPA scales the Deployment (including `temporalWorkloads.llamaParse.autoscaling.enabled: true`). Explicit `replicas` values (including `0`) are unchanged.
+
 ## [0.14.4] - 2026-12-18
 
 ### Platform

@@ -1,0 +1,55 @@
+suite: deployment-replicas-tests
+
+templates:
+- ../templates/llamacloud/deployment.yaml
+
+release:
+  name: test-release
+  namespace: test-namespace
+
+chart:
+  appVersion: 0.0.0
+
+tests:
+- it: omits spec.replicas when replicas is null by default
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  asserts:
+    - notExists:
+        path: spec.replicas
+
+- it: omits spec.replicas on parse worker when autoscaling is enabled
+  set:
+    config.parse.multiActivityWorkflowEnabled: true
+    temporalWorkloads.llamaParse.autoscaling.enabled: true
+    temporalWorkloads.llamaParse.autoscaling.minReplicas: 2
+    temporalWorkloads.llamaParse.autoscaling.maxReplicas: 6
+  documentSelector:
+    path: metadata.name
+    value: llamacloud-temporal-parse
+  asserts:
+    - notExists:
+        path: spec.replicas
+
+- it: preserves explicit replicas of 0
+  set:
+    backend.replicas: 0
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  asserts:
+    - equal:
+        path: spec.replicas
+        value: 0
+
+- it: renders explicit positive replicas
+  set:
+    backend.replicas: 3
+  documentSelector:
+    path: metadata.name
+    value: llamacloud
+  asserts:
+    - equal:
+        path: spec.replicas
+        value: 3
