@@ -3,6 +3,53 @@ entries:
   llamacloud:
   - apiVersion: v2
     appVersion: 0.14.4
+    created: "2026-12-21T22:20:19.322347867Z"
+    dependencies:
+    - alias: temporal-subchart
+      condition: temporal.deploy
+      name: temporal
+      repository: https://go.temporal.io/helm-charts
+      version: ~1.9.0
+    - alias: llama-agents-subchart
+      condition: llamaAgents.deploy
+      name: llama-agents
+      repository: oci://registry-1.docker.io/llamaindex
+      version: ~0.13.2
+    - alias: bifrost-subchart
+      condition: bifrost.deploy
+      name: bifrost
+      repository: https://maximhq.github.io/bifrost/helm-charts
+      version: 2.1.53
+    - alias: kube-prometheus-stack-subchart
+      condition: monitoring.deploy
+      name: kube-prometheus-stack
+      repository: https://prometheus-community.github.io/helm-charts
+      version: ~92.22.0
+    description: A Helm chart to deploy LlamaCloud and all of its necessary services.
+    digest: d68ca718d23180c694e1665dc55805731597ac79c183688804402ee0ed0e8d2d
+    home: https://github.com/run-llama/helm-charts
+    keywords:
+    - llamaindex
+    - llamacloud
+    - rag
+    maintainers:
+    - email: jerry@runllama.ai
+      name: Jerry Liu
+      url: https://github.com/jerryjliu
+    - email: simon@runllama.ai
+      name: Simon Suo
+      url: https://github.com/Disiok
+    - email: jonathan@runllama.ai
+      name: Jonathan Whitaker
+      url: https://github.com/jonathan-whitaker
+    name: llamacloud
+    sources:
+    - https://github.com/run-llama/helm-charts
+    urls:
+    - https://github.com/run-llama/helm-charts/releases/download/llamacloud-0.14.5/llamacloud-0.14.5.tgz
+    version: 0.14.5
+  - apiVersion: v2
+    appVersion: 0.14.4
     created: "2026-12-18T20:18:26.441123356Z"
     dependencies:
     - alias: temporal-subchart
@@ -5416,4 +5463,4 @@ entries:
     urls:
     - https://github.com/run-llama/helm-charts/releases/download/llamacloud-0.1.1/llamacloud-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-18T20:18:26.441388522Z"
+generated: "2026-12-21T22:20:19.322593172Z"
